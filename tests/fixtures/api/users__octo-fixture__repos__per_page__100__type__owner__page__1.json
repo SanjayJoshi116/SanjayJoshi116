@@ -1,0 +1,92 @@
+[
+ {
+  "name": "lumen-notes",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 12,
+  "pushed_at": "2026-12-05T10:00:00Z",
+  "html_url": "https://github.com/octo-fixture/lumen-notes",
+  "description": "Markdown notes app",
+  "language": "TypeScript"
+ },
+ {
+  "name": "orbit-board",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 4,
+  "pushed_at": "2026-12-07T09:00:00Z",
+  "html_url": "https://github.com/octo-fixture/orbit-board",
+  "description": "Kanban board",
+  "language": "Vue"
+ },
+ {
+  "name": "pixel-forge",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 7,
+  "pushed_at": "2026-11-20T08:00:00Z",
+  "html_url": "https://github.com/octo-fixture/pixel-forge",
+  "description": "Sprite editor",
+  "language": "TypeScript"
+ },
+ {
+  "name": "course-regression",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 0,
+  "pushed_at": "2025-03-01T08:00:00Z",
+  "html_url": "https://github.com/octo-fixture/course-regression",
+  "description": "Regression notebooks",
+  "language": "Jupyter Notebook"
+ },
+ {
+  "name": "course-clustering",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 0,
+  "pushed_at": "2025-03-02T08:00:00Z",
+  "html_url": "https://github.com/octo-fixture/course-clustering",
+  "description": "Clustering notebooks",
+  "language": "Jupyter Notebook"
+ },
+ {
+  "name": "old-homework",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 0,
+  "pushed_at": "2024-01-01T08:00:00Z",
+  "html_url": "https://github.com/octo-fixture/old-homework",
+  "description": "Hidden repo",
+  "language": "HTML"
+ },
+ {
+  "name": "forked-lib",
+  "fork": true,
+  "private": false,
+  "stargazers_count": 0,
+  "pushed_at": "2026-12-01T08:00:00Z",
+  "html_url": "https://github.com/octo-fixture/forked-lib",
+  "description": "A fork",
+  "language": "C"
+ },
+ {
+  "name": "weather-cli",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 2,
+  "pushed_at": "2026-10-01T08:00:00Z",
+  "html_url": "https://github.com/octo-fixture/weather-cli",
+  "description": "Unlisted repo: appended to the table",
+  "language": "Go"
+ },
+ {
+  "name": "octo-fixture",
+  "fork": false,
+  "private": false,
+  "stargazers_count": 1,
+  "pushed_at": "2026-12-08T08:00:00Z",
+  "html_url": "https://github.com/octo-fixture/octo-fixture",
+  "description": "Profile repo",
+  "language": null
+ }
+]

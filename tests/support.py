@@ -27,6 +27,7 @@ def config():
     return copy.deepcopy(_cfg)
 
 
-def render(cfg, site=True):
-    """render_all() against the fixtures: returns (out, data) or raises RenderError."""
-    return rp.render_all(cfg, rp.ReplayGitHub(API), NOW, site)
+def render(cfg, site=True, history=None, now=NOW):
+    """render_all() against the fixtures: returns (out, data) or raises RenderError.
+    `history` is the ledger file to read (default: none, so a first run)."""
+    return rp.render_all(cfg, rp.ReplayGitHub(API), now, site, history=history or FIXTURES / "no-history.yml")

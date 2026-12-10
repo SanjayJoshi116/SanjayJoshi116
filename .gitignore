@@ -23,3 +23,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Commit message written by render_profile.py --summary in CI
+.render-summary
