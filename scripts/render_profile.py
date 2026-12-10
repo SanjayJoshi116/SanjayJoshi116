@@ -1628,7 +1628,10 @@ def page_content(page):
     return "\n".join(p.parts)
 
 
-def site_page(url, path, title, desc, body, tab_title=None):
+PERSON = ' itemscope itemtype="https://schema.org/Person"'  # home page microdata; no script
+
+
+def site_page(url, path, title, desc, body, tab_title=None, main_attrs=""):
     """One complete page. `path` is its address under site.url ("" for home, "projects/x/"):
     absolute URLs for the preview tags, relative links for everything else."""
     page_url, image, og_alt = url + path, url + path + "og.png", f"{title}. {desc}"
@@ -1641,7 +1644,7 @@ def site_page(url, path, title, desc, body, tab_title=None):
         f"<title>{attr(tab_title or title)}</title>\n"
         f'<link rel="canonical" href="{attr(page_url)}">\n'
         + "".join(f'<meta {k}="{n}" content="{attr(v)}">\n' for k, n, v in meta)
-        + f"<style>{SITE_CSS}</style>\n</head>\n<body>\n<main>\n"
+        + f"<style>{SITE_CSS}</style>\n</head>\n<body>\n<main{main_attrs}>\n"
         + body
         + "\n</main>\n</body>\n</html>\n"
     )
@@ -1695,7 +1698,8 @@ def home_body(cfg, data, cases, now):
     contacts = " · ".join(f"{attr(e['label'])}: {attr(address(e['url']))}" for e in cfg["connect"])
     parts = [
         '<header class="hero"><div>'
-        f'<h1>{attr(cfg["name"])}</h1><p class="lead">{attr(cfg["intro"])}</p>'
+        f'<h1 itemprop="name">{attr(cfg["name"])}</h1><p class="lead" itemprop="description">{attr(cfg["intro"])}</p>'
+        f'<link itemprop="url" href="{attr(site_url(cfg))}"><link itemprop="sameAs" href="https://github.com/{user}">'
         f'<p class="print-only">{contacts} · GitHub: github.com/{user}</p></div>'
         f'<figure class="chart screen-only">{chart_svg(data)}<figcaption>{fmt(data["stats"]["contributions"])} contributions '
         "in the past year</figcaption></figure></header>"
@@ -1759,7 +1763,8 @@ def home_body(cfg, data, cases, now):
         + "</ul></section>"
     )
     parts.append('<nav class="connect screen-only" aria-label="Connect">'
-                 + "".join(f'<a href="{attr(e["url"])}">{attr(e["label"])}</a>' for e in cfg["connect"])
+                 + "".join(f'<a itemprop="sameAs" href="{attr(e["url"])}">{attr(e["label"])}</a>'
+                           for e in cfg["connect"])
                  + "</nav>")
     parts.append(f'<footer class="screen-only">Updated {ist_date(now)} · Generated from '
                  f'<a href="https://github.com/{user}/{user}">{user}/{user}</a></footer>')
@@ -1809,18 +1814,25 @@ def render_site(cfg, data, cases, now):
     private_repos = data["private_repos"]
     files = {}
 
-    def add(path, where, title, desc, body, og_footer, tab_title=None):
+    def add(path, where, title, desc, body, og_footer, tab_title=None, main_attrs=""):
         """A page and its preview image; the image body is the page description."""
-        page = site_page(url, path, title, desc, body, tab_title)
+        page = site_page(url, path, title, desc, body, tab_title, main_attrs)
+        urls.append(url + path)
         check_no_private_names(page_content(page), private_repos, where)
         files[SITE / path / "index.html"] = page
         files[SITE / path / "og.png"] = og(title, desc, og_footer, private_repos, f"the preview image of {where}")
 
-    add("", "site/index.html", cfg["name"], cfg["intro"], home_body(cfg, data, cases, now), host)
+    urls = []
+    add("", "site/index.html", cfg["name"], cfg["intro"], home_body(cfg, data, cases, now), host, main_attrs=PERSON)
     for i, c in enumerate(cases, 1):
         # Named by number in errors: the slug in the path may equal a private repo name.
         add(f"projects/{c['slug']}/", f"case-study page #{i}", c["title"], c["summary"], case_body(cfg, c, now),
             f"{cfg['name']} · {host}", tab_title=f"{c['title']} — {cfg['name']}")
+    # Absolute URLs for search engines; case slugs may equal a private repo name, so it is checked.
+    sitemap = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+               + "".join(f"  <url><loc>{escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n")
+    check_no_private_names(sitemap, private_repos, "site/sitemap.xml")
+    files[SITE / "sitemap.xml"] = sitemap
     return files
 
 
