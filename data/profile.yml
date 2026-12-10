@@ -2,6 +2,7 @@
 # (hero, featured, all projects, stack).
 # Edit this file and push; .github/workflows/render-profile.yml regenerates them.
 # Run locally: python scripts/render_profile.py
+# Private card repos are named only by numeric ID (card.repo_id), never by name.
 
 user: SanjayJoshi116
 name: Sanjay Joshi
@@ -47,7 +48,9 @@ projects:
   # Private repos are never enumerated, and repo names are never written to any
   # asset, README or log; the renderer fails if one would be.
   # Each project is listed under "All projects". Entries with a `card` are the
-  # featured private candidates. `card.repo` is "owner/name"; rotation by pushed_at
+  # featured private candidates. `card.repo_id` is the repo's numeric GitHub ID
+  # (never its name: this file is public); with a token it is resolved in memory.
+  # IDs survive renames. Rotation by pushed_at
   # only happens when every card has a repo the token can read, otherwise the first
   # 2 cards in file order are featured.
   # Versions: with a token, a card's version is read from its repo's default branch
@@ -61,12 +64,12 @@ projects:
       summary: NSE swing-trade screener with 23 setup detectors, regime detection, risk-based sizing, alerts and a 24-strategy backtester
       stack: [Django, Celery, Redis, React, TypeScript]
       card:
-        repo: SanjayJoshi116/trade
+        repo_id: 1355028335
         summary: NSE swing screener for 750+ stocks, with 23 setup detectors, regime detection and a backtester.
         tags: [Django, Celery, Redis, React, TypeScript]
       # Rendered as assets/pipeline.svg under "How SwingTrade AI works". 3-6 stages;
-      # a title must fit one line and a detail two, or the run fails. Avoid the bare
-      # word "trade": the leak check treats it as a private repo name.
+      # a title must fit one line and a detail two, or the run fails. The leak check
+      # fails the run if a stage names a private card repo.
       diagram:
         stages:
           - {title: NSE data, detail: "752 stocks, daily"}
@@ -83,7 +86,7 @@ projects:
       summary: self-hosted personal finance app covering budgets, debts, investments and net worth, with 20+ planning tools
       stack: [React 19, Django 6, Celery, PostgreSQL]
       card:
-        repo: SanjayJoshi116/expense-tracker
+        repo_id: 1219868179
         summary: Self-hosted finance app for budgets, debts, investments, net worth and 20+ planning tools.
         tags: [React 19, Django 6, Celery, PostgreSQL]
     - title: FitTrack
@@ -91,7 +94,7 @@ projects:
       summary: fitness tracker with a 1,500+ movement library, workout plans, session logging and progress stats
       stack: [Django 6, React 19, TypeScript]
       card:
-        repo: SanjayJoshi116/exercise
+        repo_id: 1270118805
         summary: Fitness tracker with a 1,500+ movement library, workout plans, session logs and progress stats.
         tags: [Django 6, React 19, TypeScript]
     - title: Swing-Trade Research

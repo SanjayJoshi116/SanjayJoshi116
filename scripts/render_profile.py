@@ -8,7 +8,9 @@ Usage:
 
 Env:
     PROFILE_TOKEN  optional fine-grained read-only PAT. Enables private-repo
-                   rotation and private language bytes for allowlisted repos.
+                   rotation and private language bytes for allowlisted repos. Card repos
+                   are named in data/profile.yml only by card.repo_id; the token resolves
+                   each ID to its repo in memory, so no repo name is ever committed.
 
 Everything is fetched and rendered in memory first; files are written only if
 every step succeeds, so a failed run never leaves assets half-updated.
@@ -212,6 +214,60 @@ def card_version(gh, repo, source, n):
         raise RenderError(f"private card #{n}: its version_from file was not found")
     raise RenderError(f"private card #{n}: no version file found ({', '.join(VERSION_FILES)}); "
                       "set card.version_from")
+
+
+def check_card_repo_ids(cfg):
+    """Offline checks, every run: card repos are named only by `card.repo_id` (GitHub's numeric
+    repository ID), never by `card.repo`, since data/profile.yml is public. Errors name cards
+    by number and never print a value."""
+    cards = [p for p in cfg["projects"]["private"] if "card" in p]
+    seen = set()
+    for n, p in enumerate(cards, 1):
+        card = p["card"] if isinstance(p["card"], dict) else {}
+        if "repo" in card:
+            raise RenderError(f"private card #{n}: card.repo is not allowed in data/profile.yml; "
+                              "name the repo by card.repo_id")
+        if "repo_id" in card:
+            rid = card["repo_id"]
+            if type(rid) is not int or rid <= 0:
+                raise RenderError(f"private card #{n}: repo_id must be a positive number")
+            if rid in seen:
+                raise RenderError(f"private card #{n}: repo_id repeats an earlier card's")
+            seen.add(rid)
+
+    allowed = {id(p) for p in cards}
+
+    def stray(node, key):  # `key` under any other `card:` in the file
+        if isinstance(node, dict):
+            card = node.get("card")
+            if isinstance(card, dict) and key in card and id(node) not in allowed:
+                return True
+            return any(stray(v, key) for v in node.values())
+        return isinstance(node, list) and any(stray(v, key) for v in node)
+    if stray(cfg, "repo"):
+        raise RenderError("card.repo is not allowed in data/profile.yml; name the repo by card.repo_id")
+    if stray(cfg, "repo_id"):
+        raise RenderError("repo_id only works under a private project's card")
+    for i, p in enumerate(cfg["projects"]["private"], 1):
+        if "repo_id" in p:
+            raise RenderError(f"private project #{i}: repo_id belongs under card:")
+
+
+def resolve_card_repos(cfg, gh):
+    """With a token, resolve each card's repo_id to its owner/name, in memory only, so
+    gather(), card_version() and the leak checks read card["repo"] as before. The request
+    URL carries only the ID, but errors still name the card by number and print nothing else."""
+    if not gh.token:
+        return
+    cards = [p for p in cfg["projects"]["private"] if "card" in p]
+    for n, p in enumerate(cards, 1):
+        card = p["card"] or {}
+        if "repo_id" in card:
+            try:
+                repo = gh.get(f"/repositories/{card['repo_id']}")["full_name"]
+            except (RenderError, KeyError, TypeError):
+                raise RenderError(f"private card #{n} is not readable with the token") from None
+            p["card"] = {**card, "repo": repo}
 
 
 def card_repos(cfg):
@@ -1587,14 +1643,18 @@ def fingerprint(path, token):
     """
     try:
         cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+        check_card_repo_ids(cfg)
         gh = GitHub(token)
         repos = public_repos(gh, cfg["user"])
         items = sorted(f"{r['name']}\t{r['pushed_at']}" for r in watched_public(cfg, repos))
         items.append(datetime.now(IST).date().isoformat())
         if token:
-            # Private repos in file order, by push time only.
-            for repo in card_repos(cfg):
-                items.append(gh.get(f"/repos/{repo}")["pushed_at"])
+            # Private card repos in file order, by push time only, when every card has an ID
+            # (rotation needs them all, as in card_repos()).
+            cards = [p["card"] or {} for p in cfg["projects"]["private"] if "card" in p]
+            if cards and all("repo_id" in c for c in cards):
+                for c in cards:
+                    items.append(gh.get(f"/repositories/{c['repo_id']}")["pushed_at"])
         digest = hashlib.sha256("\n".join(items).encode()).hexdigest()
     except Exception:
         digest = "error"
@@ -1633,10 +1693,12 @@ def main():
             cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
         except yaml.YAMLError as e:
             raise RenderError(f"data/profile.yml is not valid YAML: {e}") from None
+        check_card_repo_ids(cfg)  # before any API call
         if args.site:  # fail fast, before any API call
             site_url(cfg)
             load_pillow()
             og_fonts()
+        resolve_card_repos(cfg, gh)
         data = gather(cfg, gh)
         cases = case_studies(cfg, data)  # validated on every run; only the site uses them
 
