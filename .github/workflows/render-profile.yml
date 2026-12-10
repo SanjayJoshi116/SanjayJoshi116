@@ -104,7 +104,7 @@ jobs:
 
       # Fails (and writes nothing) if the token is missing/invalid or any API call fails.
       - if: steps.gate.outputs.render == 'true'
-        run: python scripts/render_profile.py --require-token --site
+        run: python scripts/render_profile.py --require-token --site --summary .render-summary
         env:
           PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
 
@@ -132,13 +132,15 @@ jobs:
         if: steps.gate.outputs.render == 'true'
         run: |
           git add assets README.md
+          if [ -f data/history.yml ]; then git add data/history.yml; fi
           if git diff --cached --quiet; then
             echo "Assets unchanged; nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Refresh profile assets"
+          # Subject names the changed regions and version bumps, e.g. "Refresh profile: pulse, FitTrack v0.10".
+          if [ -s .render-summary ]; then git commit -F .render-summary; else git commit -m "Refresh profile assets"; fi
           # main may have moved during the run; replay on top, keeping this render's assets.
           for i in 1 2 3; do
             git push && exit 0

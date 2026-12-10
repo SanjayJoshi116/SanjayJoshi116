@@ -29,15 +29,15 @@ Each commit only after the owner's yes; the owner pushes and opens each PR.
 
 ## 5. Version ledger and shipped lines
 
-- [ ] 5.1 Read/update `data/history.yml` on token runs (baseline on first sight, entry on any change, same-day replace), written in the same all-or-nothing pass; untouched without a token
-- [ ] 5.2 Append the "Recently shipped" line (≤3 entries, last 30 IST days) to the README pulse region and the site's Now section
-- [ ] 5.3 Add the "Releases" list (≤10, newest first, `.screen-only`) to private case-study pages
-- [ ] 5.4 Tests with `--now`: first run writes baselines only; a bump shows in README, Now and Releases; a failed render leaves the ledger unchanged
+- [x] 5.1 Read/update `data/history.yml` on token runs (baseline on first sight, entry on any change, same-day replace), written in the same all-or-nothing pass; untouched without a token
+- [x] 5.2 Append the "Recently shipped" line (≤3 entries, last 30 IST days) to the README pulse region and the site's Now section
+- [x] 5.3 Add the "Releases" list (≤10, newest first, `.screen-only`) to private case-study pages
+- [x] 5.4 Tests with `--now`: first run writes baselines only; a bump shows in README, Now and Releases; a failed render leaves the ledger unchanged
 
 ## 6. Commit summary
 
-- [ ] 6.1 `--summary PATH`: subject from changed regions + ledger entries added this run, "…" past 72 chars with the full list in the body; leak-checked
-- [ ] 6.2 Gitignore `.render-summary`; workflow commits with `git commit -F .render-summary` when present, else the fixed message; add `data/history.yml` to `git add`
+- [x] 6.1 `--summary PATH`: subject from changed regions + ledger entries added this run, "…" past 72 chars with the full list in the body; leak-checked
+- [x] 6.2 Gitignore `.render-summary`; workflow commits with `git commit -F .render-summary` when present, else the fixed message; add `data/history.yml` to `git add`
 
 ## 7. Site metadata
 
@@ -53,13 +53,13 @@ Each commit only after the owner's yes; the owner pushes and opens each PR.
 
 - [x] 9.1 Add a `check` job on `pull_request`: pyyaml + Pillow + fonts, unittest, replay `--site --out`, `check_print.py`; no secrets
 - [x] 9.2a Render job: run `check_print.py site` after the render and before the commit
-- [ ] 9.2b Render job: pass `--summary` (commit with it, see 6.2)
-- [ ] 9.3 Open a test PR; confirm the `check` job runs green, and red when a test is broken on purpose
+- [x] 9.2b Render job: pass `--summary` (commit with it, see 6.2)
+- [x] 9.3 Open a test PR; confirm the `check` job runs green, and red when a test is broken on purpose
 
 ## 10. Docs and review
 
 - [x] 10.1a CLAUDE.md (PR1): new commands (`unittest`, replay, `check_print.py`), `tests/`, retry, the PR check job; drop the manual print step from the review rule
-- [ ] 10.1b CLAUDE.md (PR2): `data/history.yml`, shipped lines, Releases, `.render-summary`
+- [x] 10.1b CLAUDE.md (PR2): `data/history.yml`, shipped lines, Releases, `.render-summary`
 - [ ] 10.1c CLAUDE.md (PR3): sitemap, microdata
 - [ ] 10.2 Branch review: rendered profile, `site-preview` artifact (light, dark, mobile, a case-study page)
 - [ ] 10.3 After merge: first token render writes the baseline ledger; the commit message is descriptive; live site has `sitemap.xml`
