@@ -13,7 +13,7 @@ All human-authored profile content used by the assets (the intro, featured allow
 - **WHEN** the owner edits `intro` in `data/profile.yml` and pushes
 - **THEN** the regenerated `hero.svg` and the hero alt text show the new intro, with no manual edit
 ### Requirement: Scheduled and push-triggered regeneration
-A GitHub Actions workflow SHALL regenerate the assets daily and on any push that changes `data/profile.yml` or the asset templates. It SHALL also be manually runnable. In addition, it SHALL poll hourly between 06:17 and 23:17 IST and regenerate only when a repository's last push time has changed since the last successful render. The polled set SHALL be the owner's public repositories, except hidden ones and the profile repository itself, and the private repositories named in `projects.private[].card.repo`, and no other private repository. The first poll of each IST calendar day SHALL regenerate, so relative ages stay current. The daily, push and manual runs SHALL regenerate regardless of the poll result.
+A GitHub Actions workflow SHALL regenerate the assets daily and on any push that changes `data/profile.yml` or the asset templates. It SHALL also be manually runnable. In addition, it SHALL poll hourly between 06:17 and 23:17 IST and regenerate only when a repository's last push time has changed since the last successful render. The polled set SHALL be the owner's public repositories, except hidden ones and the profile repository itself, and the private repositories named by `projects.private[].card.repo_id`, and no other private repository. The first poll of each IST calendar day SHALL regenerate, so relative ages stay current. The daily, push and manual runs SHALL regenerate regardless of the poll result.
 
 #### Scenario: Daily refresh
 - **WHEN** the daily schedule fires
@@ -132,7 +132,7 @@ Each private project's title SHALL be defined once in `data/profile.yml`, and ea
 - **THEN** its All projects entry shows the `version` from `data/profile.yml`
 
 ### Requirement: Private repo names never written to the README
-Generated README content and `pulse.svg` MUST NOT contain any private repository `owner/name` value from `data/profile.yml`. The generator SHALL check the rendered README and the rendered pulse strip for these values before writing and fail if any is found.
+Generated README content and `pulse.svg` MUST NOT contain the `owner/name` of any private card repository, as resolved from its `repo_id` on runs with a token. The generator SHALL check the rendered README and the rendered pulse strip for these values before writing and fail if any is found.
 
 #### Scenario: Leak check
 - **WHEN** a private project's copy contains its own `owner/name` repository value
@@ -141,6 +141,40 @@ Generated README content and `pulse.svg` MUST NOT contain any private repository
 #### Scenario: Leak check on the pulse strip
 - **WHEN** a private project's title contains its own `owner/name` repository value
 - **THEN** the run fails before writing `pulse.svg`, and the error does not print the repository value
+
+### Requirement: Card repositories named by ID
+Private card repositories SHALL be named in `data/profile.yml` only by GitHub repository ID, as `projects.private[].card.repo_id`. No committed file SHALL contain a private card repository's name. On runs with a token the generator SHALL resolve each ID to its repository through the GitHub API and keep the name in memory only. A `card.repo` key anywhere in `data/profile.yml` SHALL fail every run, with or without a token, and the error MUST NOT print its value.
+
+#### Scenario: Token run
+- **WHEN** every card has a `repo_id` the token can read
+- **THEN** cards rotate by push time, versions are read from the repositories, and the pulse strip is rendered, exactly as when the repositories were named by `card.repo`
+
+#### Scenario: Renamed repository
+- **WHEN** a card repository is renamed on GitHub and `data/profile.yml` is unchanged
+- **THEN** the next token run resolves the new name and renders as before
+
+#### Scenario: Repo left in the data file
+- **WHEN** a private card in `data/profile.yml` still has `card.repo`
+- **THEN** the run fails naming the card by its number, writes nothing, and does not print the value
+
+#### Scenario: Run without a token
+- **WHEN** the run has no token
+- **THEN** no ID is resolved, and the run behaves as a tokenless run does today: cards in file order, versions from `data/profile.yml`, pulse left untouched
+
+### Requirement: Card repository IDs are validated
+Every run SHALL check that each `repo_id` is a positive integer, that no two cards share one, and that `repo_id` appears only under a private project's `card`. A violation SHALL fail the run naming the card by number. On a token run, an ID that cannot be resolved SHALL fail the run with "private card #N is not readable with the token", without printing the request or any repository name. A card with no `repo_id` has no repository, as a card without `card.repo` had before.
+
+#### Scenario: Not a number
+- **WHEN** the second card's `repo_id` is a string
+- **THEN** the run fails with "private card #2" in the error, before any API call
+
+#### Scenario: Duplicate ID
+- **WHEN** two cards have the same `repo_id`
+- **THEN** the run fails naming the second card by number
+
+#### Scenario: Unreadable ID
+- **WHEN** a token run resolves a `repo_id` that returns HTTP 404
+- **THEN** the run fails naming the card by number, writes nothing, and prints no URL
 
 ### Requirement: Unlisted public repos still appear
 A public, non-fork repository other than the profile repository that has no entry in `data/profile.yml` (neither under `repos` nor in a group) and is not hidden SHALL still be listed in All projects, using its API language and description. A missing entry MUST NOT fail the run.
@@ -187,7 +221,7 @@ Language totals SHALL skip hidden repos, so the languages card reflects the repo
 - **THEN** its PHP bytes are not counted on the languages card
 
 ### Requirement: Generated pulse region
-The generator SHALL regenerate `pulse.svg` and the README's `pulse` region (the pulse image with its alt text) from the private projects with a `card.repo` and their `pushed_at` values. Relative ages SHALL be computed against the run's current UTC date. The same marker and failure rules as the other generated regions SHALL apply.
+The generator SHALL regenerate `pulse.svg` and the README's `pulse` region (the pulse image with its alt text) from the private projects whose card names a repository (`card.repo_id`) and their `pushed_at` values. Relative ages SHALL be computed against the run's current UTC date. The same marker and failure rules as the other generated regions SHALL apply.
 
 #### Scenario: Push moves a project up
 - **WHEN** Expense Tracker is pushed and the next run fires
@@ -260,7 +294,7 @@ The poll SHALL NOT print repository names, push times, or the fingerprint value.
 - **THEN** the poll reports "changed" without error detail, and the render step runs under its existing failure rules
 
 ### Requirement: Card versions read from the repository
-For each private card project, when a token is available, the card names a repository (`card.repo`) and does not set `version_from: manual`, the generator SHALL read the version from the repository's default branch: from the file named by `card.version_from` if set, otherwise from the first of `VERSION`, `pyproject.toml` and `package.json` that exists. It SHALL take the version from the whole text of a plain file such as `VERSION`, from `[project].version`, `[tool.poetry].version` or `[package].version` in any `.toml` file, and from the top-level `version` in any `.json` file. Files SHALL be read as UTF-8 (a byte-order mark is ignored) or as UTF-16 when they start with a UTF-16 byte-order mark. The value MUST match a dotted numeric version (`<major>.<minor>` with an optional leading `v`, optional further parts and suffix) and SHALL be shown as `v<major>.<minor>`. `version_from: manual` is matched without regard to case. If the repository itself can't be read with the token, the run SHALL fail saying so, before any file is requested. If no file is found, the file can't be decoded or parsed, the value is invalid, or the request fails, the run SHALL fail and write nothing; a refused request (HTTP 403) SHALL be reported as a missing Contents permission or a rate limit. The error SHALL identify the card by its position in `data/profile.yml` and MUST NOT print the repository name or any file content. Without a token the `version` in `data/profile.yml` SHALL be used and no repository file is read. A `version_from` that is not a repository path or `manual`, or one placed on the project instead of under its `card`, SHALL fail every run, with or without a token. Private project titles MUST be unique.
+For each private card project, when a token is available, the card names a repository (`card.repo_id`) and does not set `version_from: manual`, the generator SHALL read the version from the repository's default branch: from the file named by `card.version_from` if set, otherwise from the first of `VERSION`, `pyproject.toml` and `package.json` that exists. It SHALL take the version from the whole text of a plain file such as `VERSION`, from `[project].version`, `[tool.poetry].version` or `[package].version` in any `.toml` file, and from the top-level `version` in any `.json` file. Files SHALL be read as UTF-8 (a byte-order mark is ignored) or as UTF-16 when they start with a UTF-16 byte-order mark. The value MUST match a dotted numeric version (`<major>.<minor>` with an optional leading `v`, optional further parts and suffix) and SHALL be shown as `v<major>.<minor>`. `version_from: manual` is matched without regard to case. If the repository itself can't be read with the token, the run SHALL fail saying so, before any file is requested. If no file is found, the file can't be decoded or parsed, the value is invalid, or the request fails, the run SHALL fail and write nothing; a refused request (HTTP 403) SHALL be reported as a missing Contents permission or a rate limit. The error SHALL identify the card by its position in `data/profile.yml` and MUST NOT print the repository name or any file content. Without a token the `version` in `data/profile.yml` SHALL be used and no repository file is read. A `version_from` that is not a repository path or `manual`, or one placed on the project instead of under its `card`, SHALL fail every run, with or without a token. Private project titles MUST be unique.
 
 #### Scenario: Auto-detected file
 - **WHEN** a card repository has no `VERSION` file and its `pyproject.toml` has `[project]` `version = "0.58.0"`

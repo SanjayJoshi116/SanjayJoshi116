@@ -29,7 +29,7 @@
 
 ## 5. Rollout (owner, on GitHub)
 
-- [ ] 5.1 Push the branch; dispatch the workflow on it; confirm green with pulse, versions and rotation unchanged (this is the token render); check the `site-preview` artifact
-- [ ] 5.2 Merge to `main`; confirm the render is green
-- [ ] 5.3 Optional: rename the three private repos; dispatch the workflow; confirm green with the same pulse, versions and rotation
-- [ ] 5.4 Check the live profile and site once more, then archive the change
+- [x] 5.1 Push the branch; dispatch the workflow on it; confirm green with pulse, versions and rotation unchanged (this is the token render); check the `site-preview` artifact
+- [x] 5.2 Merge to `main`; confirm the render is green
+- [x] 5.3 Optional: rename the three private repos; dispatch the workflow; confirm green with the same pulse, versions and rotation
+- [x] 5.4 Check the live profile and site once more, then archive the change

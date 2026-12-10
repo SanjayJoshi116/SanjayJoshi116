@@ -95,7 +95,7 @@ Card and section labels inside the assets SHALL be sentence case with no letter-
 - **THEN** it is sentence case with no letter-spacing, e.g. "Public repo" rather than "PUBLIC REPO"
 
 ### Requirement: Private pulse strip
-`pulse.svg` SHALL be a static flat dark card with one row per private project that has a `card.repo`, ordered by most recent push first. Each row SHALL show the project title, its version label and a relative age of its last push ("active today", "active 3d ago", "active 2w ago", "active 4mo ago"). A recency dot SHALL show freshness: Leaf when the last push is at most 7 days old, Cyan when at most 30 days, muted text colour otherwise. The card SHALL carry the amber private edge. It MUST NOT contain any repository name, URL, commit count or other repository content.
+`pulse.svg` SHALL be a static flat dark card with one row per private project whose card names a repository (`card.repo_id`), ordered by most recent push first. Each row SHALL show the project title, its version label and a relative age of its last push ("active today", "active 3d ago", "active 2w ago", "active 4mo ago"). A recency dot SHALL show freshness: Leaf when the last push is at most 7 days old, Cyan when at most 30 days, muted text colour otherwise. The card SHALL carry the amber private edge. It MUST NOT contain any repository name, URL, commit count or other repository content.
 
 #### Scenario: Fresh and stale projects
 - **WHEN** SwingTrade AI was last pushed 2 days ago and FitTrack 45 days ago
