@@ -62,4 +62,4 @@ Each commit only after the owner's yes; the owner pushes and opens each PR.
 - [x] 10.1b CLAUDE.md (PR2): `data/history.yml`, shipped lines, Releases, `.render-summary`
 - [x] 10.1c CLAUDE.md (PR3): sitemap, microdata
 - [x] 10.2 Branch review: rendered profile, `site-preview` artifact (light, dark, mobile, a case-study page)
-- [ ] 10.3 After merge: first token render writes the baseline ledger; the commit message is descriptive; live site has `sitemap.xml`
+- [x] 10.3 After merge: first token render writes the baseline ledger; the commit message is descriptive; live site has `sitemap.xml`
