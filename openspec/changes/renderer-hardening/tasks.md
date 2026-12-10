@@ -41,8 +41,8 @@ Each commit only after the owner's yes; the owner pushes and opens each PR.
 
 ## 7. Site metadata
 
-- [ ] 7.1 Write `site/sitemap.xml` with absolute URLs for home and every case-study page
-- [ ] 7.2 Add schema.org `Person` microdata (name, description, url, sameAs) to the home page; add `itemtype` to the leak check's fixed values; no `<script>`
+- [x] 7.1 Write `site/sitemap.xml` with absolute URLs for home and every case-study page
+- [x] 7.2 Add schema.org `Person` microdata (name, description, url, sameAs) to the home page; add `itemtype` to the leak check's fixed values; no `<script>`
 
 ## 8. Print check
 
@@ -60,6 +60,6 @@ Each commit only after the owner's yes; the owner pushes and opens each PR.
 
 - [x] 10.1a CLAUDE.md (PR1): new commands (`unittest`, replay, `check_print.py`), `tests/`, retry, the PR check job; drop the manual print step from the review rule
 - [x] 10.1b CLAUDE.md (PR2): `data/history.yml`, shipped lines, Releases, `.render-summary`
-- [ ] 10.1c CLAUDE.md (PR3): sitemap, microdata
+- [x] 10.1c CLAUDE.md (PR3): sitemap, microdata
 - [x] 10.2 Branch review: rendered profile, `site-preview` artifact (light, dark, mobile, a case-study page)
 - [ ] 10.3 After merge: first token render writes the baseline ledger; the commit message is descriptive; live site has `sitemap.xml`
