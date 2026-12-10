@@ -1,0 +1,100 @@
+# Test fixture for tests/ and the PR check (render_profile.py --fixtures). Every name is
+# fake: no real repo, account or link. Private card repos (resolved from repo_id by the
+# fixtures in api/) are fixture-owner/habit-svc, budget-svc and runplan-svc.
+user: octo-fixture
+name: Test Person
+intro: Fixture profile used by the renderer's tests. It exercises every section without any real data.
+
+site:
+  url: https://octo-fixture.github.io/profile/
+
+featured:
+  public:
+    - repo: lumen-notes
+      title: Lumen Notes
+      summary: Markdown notes app with tags, search and offline sync.
+      tags: [React, TypeScript, Vite]
+      case:
+        problem: Notes were scattered across apps with no shared search.
+        approach:
+          - React front end with a local-first store
+          - Full-text search over every note
+        outcome: One searchable place for every note, online or offline.
+    - repo: orbit-board
+      title: Orbit Board
+      summary: Kanban board with swimlanes, due dates and keyboard shortcuts.
+      tags: [Vue, Node.js]
+    - repo: pixel-forge
+      title: Pixel Forge
+      summary: Sprite editor with layers, palettes and animation preview.
+      tags: [TypeScript, Canvas]
+
+projects:
+  private:
+    - title: Alpha Tracker
+      version: v1.4
+      summary: habit tracker with streaks, reminders and weekly reviews
+      stack: [Django, React]
+      card:
+        repo_id: 101
+        summary: Habit tracker with streaks, reminders and weekly reviews.
+        tags: [Django, React]
+      diagram:
+        stages:
+          - {title: Capture, detail: "check-ins from web and phone"}
+          - {title: Score, detail: "streaks and weekly totals"}
+          - {title: Remind, detail: "email at the chosen hour"}
+      case:
+        problem: Habits slipped without a daily nudge and an honest weekly view.
+        outcome: Daily reminders and a weekly review that show which habits hold.
+    - title: Beta Ledger
+      version: v0.9
+      summary: household budget app with categories and monthly reports
+      stack: [Flask, PostgreSQL]
+      card:
+        repo_id: 102
+        summary: Household budget app with categories and monthly reports.
+        tags: [Flask, PostgreSQL]
+    - title: Gamma Coach
+      version: v2.1
+      summary: running plan generator with pace zones
+      stack: [FastAPI, Svelte]
+      card:
+        repo_id: 103
+        summary: Running plan generator with pace zones and race goals.
+        tags: [FastAPI, Svelte]
+    - title: Delta Scripts
+      summary: small automation scripts for daily chores
+      stack: [Python]
+
+  public:
+    hide: [old-homework]
+    repos:
+      - repo: lumen-notes
+        label: Lumen Notes
+        stack: [React, TypeScript]
+        about: Markdown notes with offline sync
+      - repo: orbit-board
+        stack: [Vue, Node.js]
+        about: Kanban board with swimlanes
+    groups:
+      - title: Coursework
+        stack: [Python, Jupyter]
+        about: Course notebooks on regression and clustering
+        repos: [course-regression, course-clustering]
+
+stack:
+  Build: [Python, TypeScript, React]
+  Data: [PostgreSQL, Redis]
+
+connect:
+  - label: Website
+    url: https://example.com/test-person
+    color: "#58A6FF"
+  - label: Mastodon
+    url: https://example.social/@testperson
+    color: "#34D399"
+
+languages:
+  top: 4
+  exclude: [Jupyter Notebook]

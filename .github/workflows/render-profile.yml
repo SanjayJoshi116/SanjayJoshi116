@@ -10,16 +10,47 @@ on:
       - data/profile.yml
       - scripts/render_profile.py
   workflow_dispatch:
+  # Branch check: tests, an offline replay render and the print check. No secrets, no API calls.
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: write
 
 concurrency:
-  group: render-profile
+  # Live renders queue one at a time; each pull request has its own group, so checks never wait on them.
+  group: ${{ github.event_name == 'pull_request' && format('check-{0}', github.ref) || 'render-profile' }}
   cancel-in-progress: false
 
 jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: |
+          pip install pyyaml==6.0.2 pillow==13.0.0
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+            || { sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core; }
+
+      - run: python -m unittest discover tests -v
+
+      # Fake data from tests/fixtures; writes only under $RUNNER_TEMP.
+      - run: >-
+          python scripts/render_profile.py --fixtures tests/fixtures/api --config tests/fixtures/profile.yml
+          --out "$RUNNER_TEMP/replay" --now 2026-12-09T10:00 --site
+
+      - run: python scripts/check_print.py "$RUNNER_TEMP/replay/site"
+
   render:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       rendered: ${{ steps.gate.outputs.render }}
@@ -76,6 +107,11 @@ jobs:
         run: python scripts/render_profile.py --require-token --site
         env:
           PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+
+      # The printed home page must stay one page on A4 and Letter; a failure stops the commit
+      # and the deploy. Chrome is preinstalled on ubuntu-latest.
+      - if: steps.gate.outputs.render == 'true'
+        run: python scripts/check_print.py site
 
       # site/ is gitignored build output: main publishes it to Pages (deploy job below),
       # other branches get it as a downloadable artifact for review.
