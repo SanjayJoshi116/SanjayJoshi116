@@ -3,6 +3,10 @@
 Usage:
     python scripts/render_profile.py [--require-token] [--site]
     python scripts/render_profile.py --fingerprint PATH
+    python scripts/render_profile.py --fixtures DIR --config PATH --out DIR [--now ISO] [--site]
+
+--fixtures replays saved API responses from DIR (no network, used by tests/ and the PR
+check) and must write under --out, so a replay never touches the repo's files.
 
 --site also builds the GitHub Pages landing site in site/ (needs Pillow).
 
@@ -24,6 +28,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -75,33 +80,47 @@ MONO = "ui-monospace,SFMono-Regular,Consolas,Menlo,monospace"
 
 
 class RenderError(Exception):
-    def __init__(self, msg, status=None):
+    def __init__(self, msg, status=None, transient=False):
         super().__init__(msg)
         self.status = status  # HTTP status code for API errors, so callers never parse the message
+        self.transient = transient  # network error or HTTP 5xx: worth one retry
 
 
 # ---------------------------------------------------------------- GitHub API
 
 class GitHub:
+    RETRY_PAUSE = 3  # seconds before the single retry of a transient failure
+
     def __init__(self, token):
         self.token = token
 
     def _request(self, url, data=None, auth=True, accept="application/vnd.github+json", raw=False):
+        """One retry, silently, after a network error or HTTP 5xx; never after a 4xx."""
         headers = {"Accept": accept, "User-Agent": "profile-renderer"}
         if auth and self.token:
             headers["Authorization"] = f"Bearer {self.token}"
+        try:
+            return self._fetch(url, data, headers, raw)
+        except RenderError as e:
+            if not e.transient:
+                raise
+        time.sleep(self.RETRY_PAUSE)
+        return self._fetch(url, data, headers, raw)
+
+    def _fetch(self, url, data, headers, raw):
         req = urllib.request.Request(url, data=data, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 body = resp.read()
                 return body if raw else body.decode("utf-8")
         except urllib.error.HTTPError as e:
-            raise RenderError(f"HTTP {e.code} from {url.split('?')[0]}", status=e.code) from None
+            raise RenderError(f"HTTP {e.code} from {url.split('?')[0]}", status=e.code,
+                              transient=500 <= e.code <= 599) from None
         except urllib.error.URLError as e:
-            raise RenderError(f"network error: {e.reason}") from None
+            raise RenderError(f"network error: {e.reason}", transient=True) from None
         except (OSError, http.client.HTTPException) as e:
             # Read timeouts and dropped connections surface outside URLError.
-            raise RenderError(f"network error: {type(e).__name__}") from None
+            raise RenderError(f"network error: {type(e).__name__}", transient=True) from None
 
     def get(self, path, auth=True):
         return json.loads(self._request(API + path, auth=auth))
@@ -126,6 +145,46 @@ class GitHub:
             if e.status == 404:
                 return None
             raise
+
+
+class ReplayGitHub(GitHub):
+    """Serves GitHub API responses from fixture files instead of the network (tests, the PR
+    check, offline design work). The token is a dummy so token-only paths run.
+
+    File names: a REST path with every run of `/ ? & = : +` turned into `__`, plus `.json`
+    (`/repositories/11` -> `repositories__11.json`); a raw file read (`raw=True`) uses the same
+    name with no extension. A GraphQL query maps to `graphql__<field>.json`, the first field
+    inside `user(...)`, with `__<cursor>` added for later pages. `<name>.status` holding an
+    HTTP code makes that request fail with it. Fixture names are fake, so a missing fixture
+    is named in the error.
+    """
+
+    def __init__(self, folder):
+        super().__init__("replay")
+        self.folder = Path(folder)
+
+    @staticmethod
+    def fixture_name(url, data=None):
+        if data is not None:
+            query = json.loads(data)["query"]
+            m = re.search(r"user\(login:[^)]*\)\s*\{\s*(\w+)", query)
+            name = f"graphql__{m.group(1) if m else 'query'}"
+            cursor = re.search(r'after:\s*"([^"]+)"', query)
+            return name + (f"__{cursor.group(1)}" if cursor else "")
+        path = url[len(API):] if url.startswith(API) else url.split("://", 1)[-1]
+        return re.sub(r"[/?&=:+]+", "__", path.strip("/"))
+
+    def _fetch(self, url, data, headers, raw):
+        name = self.fixture_name(url, data)
+        status = self.folder / f"{name}.status"
+        if status.is_file():
+            code = int(status.read_text(encoding="utf-8").strip())
+            raise RenderError(f"HTTP {code} from fixture {name}", status=code, transient=500 <= code <= 599)
+        path = self.folder / (name if raw else f"{name}.json")
+        if not path.is_file():
+            raise RenderError(f"no fixture for {name}")
+        body = path.read_bytes()
+        return body if raw else body.decode("utf-8")
 
 
 # ---------------------------------------------------------------- card versions
@@ -1665,6 +1724,101 @@ def fingerprint(path, token):
 
 # ---------------------------------------------------------------- main
 
+def render_all(cfg, gh, now, site):
+    """Every output of one run as {absolute repo path: content}, content None meaning delete,
+    plus the gathered data. Writes nothing; raises RenderError on any problem."""
+    check_contrast()
+    check_card_repo_ids(cfg)  # before any API call
+    if site:  # fail fast, before any API call
+        site_url(cfg)
+        load_pillow()
+        og_fonts()
+    resolve_card_repos(cfg, gh)
+    data = gather(cfg, gh)
+    cases = case_studies(cfg, data)  # validated on every run; only the site uses them
+
+    out = {
+        ASSETS / "hero.svg": render_hero(cfg, data["stats"], data["days"]),
+        ASSETS / "stack.svg": render_stack(cfg),
+        ASSETS / "stats.svg": render_stats(data["stats"]),
+        ASSETS / "langs.svg": render_langs(data["langs"], cfg["languages"].get("top", 6)),
+    }
+    for i, e in enumerate(data["public"], 1):
+        out[ASSETS / f"card-public-{i}.svg"] = render_card(e, private=False)
+    for i, e in enumerate(data["private"], 1):
+        out[ASSETS / f"card-private-{i}.svg"] = render_card(e, private=True)
+    for e in cfg["connect"]:
+        out[ASSETS / f"connect-{slug(e['label'])}.svg"] = render_connect_button(e)
+    if data["pulse"]:
+        pulse_svg = render_pulse(data["pulse"], now)
+        check_no_private_names(pulse_svg, data["private_repos"], "assets/pulse.svg")
+        out[ASSETS / "pulse.svg"] = pulse_svg
+    elif data["pulse"] is not None:
+        out[ASSETS / "pulse.svg"] = None  # None means delete: its README region is now empty
+    elif (ASSETS / "pulse.svg").exists():
+        # No token: pulse.svg and its README region stay as they are, but are still checked.
+        check_no_private_names((ASSETS / "pulse.svg").read_text(encoding="utf-8"), data["private_repos"],
+                               "assets/pulse.svg")
+    if data["diagram"]:
+        diagram_svg = render_diagram(data["diagram"])
+        check_no_private_names(diagram_svg, data["private_repos"], "assets/pipeline.svg")
+        out[ASSETS / "pipeline.svg"] = diagram_svg
+    else:
+        out[ASSETS / "pipeline.svg"] = None
+    alts = asset_alts(cfg, data, now)
+    out[README] = render_readme(README.read_text(encoding="utf-8"), cfg, data, alts)
+    if site:
+        out.update(render_site(cfg, data, cases, now))
+    return out, data
+
+
+def write_out(out, root, site):
+    """Write render_all()'s output under `root` (the repo, or a replay's --out folder) and
+    return how many files changed. With `site`, root/site holds exactly this run's files."""
+    files = {root / path.relative_to(ROOT): content for path, content in out.items()}
+    site_dir = root / "site"
+    if site:
+        # Anything else in site/ is deleted like a removed asset.
+        for path in site_dir.rglob("*"):
+            if path.is_file():
+                files.setdefault(path, None)
+    (root / "assets").mkdir(parents=True, exist_ok=True)
+    changed = 0
+    for path, content in files.items():
+        if content is None:
+            if path.exists():
+                path.unlink()
+                changed += 1
+                print(f"removed {path.relative_to(root)}")
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, bytes):
+            if not path.exists() or path.read_bytes() != content:
+                path.write_bytes(content)
+                changed += 1
+                print(f"wrote {path.relative_to(root)}")
+            continue
+        content = content if content.endswith("\n") else content + "\n"
+        if not path.exists() or path.read_text(encoding="utf-8") != content:
+            path.write_text(content, encoding="utf-8", newline="\n")
+            changed += 1
+            print(f"wrote {path.relative_to(root)}")
+    if site and site_dir.exists():
+        for path in sorted(site_dir.rglob("*"), reverse=True):
+            if path.is_dir() and not any(path.iterdir()):
+                path.rmdir()
+    return changed
+
+
+def parse_now(value):
+    """--now as an IST datetime; a value without a zone is read as IST."""
+    try:
+        t = datetime.fromisoformat(value)
+    except ValueError:
+        raise SystemExit("--now must be an ISO date or time, e.g. 2026-12-09T10:00") from None
+    return t.replace(tzinfo=IST) if t.tzinfo is None else t.astimezone(IST)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--require-token", action="store_true",
@@ -1673,12 +1827,29 @@ def main():
                     help="also build the GitHub Pages landing site in site/ (needs Pillow)")
     ap.add_argument("--fingerprint", type=Path, metavar="PATH",
                     help="write a push-time digest to PATH and exit; renders nothing")
+    ap.add_argument("--fixtures", type=Path, metavar="DIR",
+                    help="replay saved GitHub API responses from DIR instead of the network (needs --out)")
+    ap.add_argument("--config", type=Path, metavar="PATH",
+                    help="data file to read instead of data/profile.yml")
+    ap.add_argument("--out", type=Path, metavar="DIR",
+                    help="write outputs under DIR (mirroring repo paths) instead of the repo")
+    ap.add_argument("--now", metavar="ISO",
+                    help="fixed IST time for pulse ages and dates (only with --fixtures)")
     args = ap.parse_args()
+    if args.fixtures and not args.out:
+        ap.error("--fixtures needs --out, so a replay never overwrites the repo's files")
+    if args.now and not args.fixtures:
+        ap.error("--now only works with --fixtures")
+    if args.fixtures and (args.fingerprint or args.require_token):
+        ap.error("--fixtures can't be combined with --fingerprint or --require-token")
 
     token = os.environ.get("PROFILE_TOKEN") or None
     if args.fingerprint:
         return fingerprint(args.fingerprint, token)
-    gh = GitHub(token)
+    gh = ReplayGitHub(args.fixtures) if args.fixtures else GitHub(token)
+    config = args.config or CONFIG
+    config_name = "data/profile.yml" if args.config is None else "the data file"
+    now = parse_now(args.now) if args.now else datetime.now(IST)
     try:
         if args.require_token:
             if not token:
@@ -1687,89 +1858,18 @@ def main():
                 gh.get("/rate_limit")
             except RenderError:
                 raise RenderError("PROFILE_TOKEN was rejected") from None
-
-        check_contrast()
         try:
-            cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+            cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
+        except OSError:
+            raise RenderError(f"could not read {config_name}") from None
         except yaml.YAMLError as e:
-            raise RenderError(f"data/profile.yml is not valid YAML: {e}") from None
-        check_card_repo_ids(cfg)  # before any API call
-        if args.site:  # fail fast, before any API call
-            site_url(cfg)
-            load_pillow()
-            og_fonts()
-        resolve_card_repos(cfg, gh)
-        data = gather(cfg, gh)
-        cases = case_studies(cfg, data)  # validated on every run; only the site uses them
-
-        out = {
-            ASSETS / "hero.svg": render_hero(cfg, data["stats"], data["days"]),
-            ASSETS / "stack.svg": render_stack(cfg),
-            ASSETS / "stats.svg": render_stats(data["stats"]),
-            ASSETS / "langs.svg": render_langs(data["langs"], cfg["languages"].get("top", 6)),
-        }
-        for i, e in enumerate(data["public"], 1):
-            out[ASSETS / f"card-public-{i}.svg"] = render_card(e, private=False)
-        for i, e in enumerate(data["private"], 1):
-            out[ASSETS / f"card-private-{i}.svg"] = render_card(e, private=True)
-        for e in cfg["connect"]:
-            out[ASSETS / f"connect-{slug(e['label'])}.svg"] = render_connect_button(e)
-        now = datetime.now(IST)
-        if data["pulse"]:
-            pulse_svg = render_pulse(data["pulse"], now)
-            check_no_private_names(pulse_svg, data["private_repos"], "assets/pulse.svg")
-            out[ASSETS / "pulse.svg"] = pulse_svg
-        elif data["pulse"] is not None:
-            out[ASSETS / "pulse.svg"] = None  # None means delete: its README region is now empty
-        elif (ASSETS / "pulse.svg").exists():
-            # No token: pulse.svg and its README region stay as they are, but are still checked.
-            check_no_private_names((ASSETS / "pulse.svg").read_text(encoding="utf-8"), data["private_repos"],
-                                   "assets/pulse.svg")
-        if data["diagram"]:
-            diagram_svg = render_diagram(data["diagram"])
-            check_no_private_names(diagram_svg, data["private_repos"], "assets/pipeline.svg")
-            out[ASSETS / "pipeline.svg"] = diagram_svg
-        else:
-            out[ASSETS / "pipeline.svg"] = None
-        alts = asset_alts(cfg, data, now)
-        out[README] = render_readme(README.read_text(encoding="utf-8"), cfg, data, alts)
-        if args.site:
-            out.update(render_site(cfg, data, cases, now))
+            raise RenderError(f"{config_name} is not valid YAML: {e}") from None
+        out, data = render_all(cfg, gh, now, args.site)
     except RenderError as e:
         print(f"render failed, nothing written: {e}", file=sys.stderr)
         return 1
 
-    if args.site:
-        # site/ holds exactly this run's files: anything else there is deleted like a removed asset.
-        for path in SITE.rglob("*"):
-            if path.is_file():
-                out.setdefault(path, None)
-
-    ASSETS.mkdir(exist_ok=True)
-    changed = 0
-    for path, content in out.items():
-        if content is None:
-            if path.exists():
-                path.unlink()
-                changed += 1
-                print(f"removed {path.relative_to(ROOT)}")
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(content, bytes):
-            if not path.exists() or path.read_bytes() != content:
-                path.write_bytes(content)
-                changed += 1
-                print(f"wrote {path.relative_to(ROOT)}")
-            continue
-        content = content if content.endswith("\n") else content + "\n"
-        if not path.exists() or path.read_text(encoding="utf-8") != content:
-            path.write_text(content, encoding="utf-8", newline="\n")
-            changed += 1
-            print(f"wrote {path.relative_to(ROOT)}")
-    if args.site:
-        for path in sorted(SITE.rglob("*"), reverse=True):
-            if path.is_dir() and not any(path.iterdir()):
-                path.rmdir()
+    changed = write_out(out, args.out.resolve() if args.out else ROOT, args.site)
     titles = ", ".join(e["title"] for e in data["public"] + data["private"])
     print(f"featured: {titles}; {changed} file(s) changed")
     return 0

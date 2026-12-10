@@ -1,0 +1,129 @@
+{
+ "data": {
+  "user": {
+   "repositories": {
+    "pageInfo": {
+     "hasNextPage": false,
+     "endCursor": null
+    },
+    "nodes": [
+     {
+      "name": "lumen-notes",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 12,
+      "pushedAt": "2026-12-05T10:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/lumen-notes",
+      "description": "Markdown notes app",
+      "primaryLanguage": {
+       "name": "TypeScript"
+      }
+     },
+     {
+      "name": "orbit-board",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 4,
+      "pushedAt": "2026-12-07T09:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/orbit-board",
+      "description": "Kanban board",
+      "primaryLanguage": {
+       "name": "Vue"
+      }
+     },
+     {
+      "name": "pixel-forge",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 7,
+      "pushedAt": "2026-11-20T08:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/pixel-forge",
+      "description": "Sprite editor",
+      "primaryLanguage": {
+       "name": "TypeScript"
+      }
+     },
+     {
+      "name": "course-regression",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 0,
+      "pushedAt": "2025-03-01T08:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/course-regression",
+      "description": "Regression notebooks",
+      "primaryLanguage": {
+       "name": "Jupyter Notebook"
+      }
+     },
+     {
+      "name": "course-clustering",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 0,
+      "pushedAt": "2025-03-02T08:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/course-clustering",
+      "description": "Clustering notebooks",
+      "primaryLanguage": {
+       "name": "Jupyter Notebook"
+      }
+     },
+     {
+      "name": "old-homework",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 0,
+      "pushedAt": "2024-01-01T08:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/old-homework",
+      "description": "Hidden repo",
+      "primaryLanguage": {
+       "name": "HTML"
+      }
+     },
+     {
+      "name": "forked-lib",
+      "isFork": true,
+      "isPrivate": false,
+      "stargazerCount": 0,
+      "pushedAt": "2026-12-01T08:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/forked-lib",
+      "description": "A fork",
+      "primaryLanguage": {
+       "name": "C"
+      }
+     },
+     {
+      "name": "weather-cli",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 2,
+      "pushedAt": "2026-10-01T08:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/weather-cli",
+      "description": "Unlisted repo: appended to the table",
+      "primaryLanguage": {
+       "name": "Go"
+      }
+     },
+     {
+      "name": "octo-fixture",
+      "isFork": false,
+      "isPrivate": false,
+      "stargazerCount": 1,
+      "pushedAt": "2026-12-08T08:00:00Z",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "url": "https://github.com/octo-fixture/octo-fixture",
+      "description": "Profile repo",
+      "primaryLanguage": null
+     }
+    ]
+   }
+  }
+ }
+}
