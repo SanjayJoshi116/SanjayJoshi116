@@ -3,7 +3,13 @@ name: Render profile
 on:
   schedule:
     - cron: "17 2 * * *" # daily forced render, 07:47 IST
-    - cron: "47 0-17 * * *" # hourly poll, 06:17–23:17 IST; renders only if a repo was pushed or the IST day changed
+    # Polls every 10 min, 06:22–23:12 IST; render only if a repo was pushed, profile.yml or the
+    # renderer changed, or the IST day changed. GitHub drops most schedule slots and delays the
+    # rest, so many slots are what make a few land. Minutes end in 2: off the busy top of the
+    # hour and never the forced render's minute, so the two never replace each other in the queue.
+    - cron: "52 0 * * *"
+    - cron: "2-52/10 1-16 * * *"
+    - cron: "2-42/10 17 * * *"
   push:
     branches: [main]
     paths:
@@ -79,6 +85,14 @@ jobs:
       - run: python scripts/render_profile.py --fingerprint .push-fp/now
         env:
           PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+
+      # Also gate on the inputs the push trigger watches, so a poll catches a push or manual render
+      # that was dropped, cancelled while pending (a newer queued run replaces it) or failed.
+      # Only these two files: asset commits must not re-trigger.
+      - run: |
+          if [ "$(cat .push-fp/now)" != error ]; then
+            git hash-object data/profile.yml scripts/render_profile.py >> .push-fp/now
+          fi
 
       - id: gate
         run: |
