@@ -4,4 +4,6 @@
 - {title: "Expense Tracker", version: "v1.52", date: "2026-12-10", baseline: true}
 - {title: "FitTrack", version: "v0.9", date: "2026-12-10", baseline: true}
 - {title: "Swing-Trade Research", version: "v0.39", date: "2026-12-10", baseline: true}
-- {title: "Expense Tracker", version: "v1.56", date: "2026-12-12"}
+- {title: "Expense Tracker", version: "v1.60", date: "2026-12-12"}
+- {title: "SwingTrade AI", version: "v0.66", date: "2026-12-16"}
+- {title: "SwingTrade AI", version: "v0.67", date: "2026-12-17"}
