@@ -16,8 +16,8 @@
 **Shipped in public**
 
 <p align="center">
-<a href="https://github.com/SanjayJoshi116/movie-app-v2"><img src="assets/card-public-1.svg" width="49%" alt="CINE DB — Movie &amp; TV tracker built on TMDB, with ML recommendations, watchlists and E2E tests."></a>
-<a href="https://github.com/SanjayJoshi116/movie-dash-v2"><img src="assets/card-public-2.svg" width="49%" alt="MovieDash v2 — Movie analytics dashboard with a poster grid, 6 stats tabs, a hardened Express API and themes."></a>
+<a href="https://github.com/SanjayJoshi116/movie-dash-v2"><img src="assets/card-public-1.svg" width="49%" alt="MovieDash v2 — Movie analytics dashboard with a poster grid, 6 stats tabs, a hardened Express API and themes."></a>
+<a href="https://github.com/SanjayJoshi116/movie-app-v2"><img src="assets/card-public-2.svg" width="49%" alt="CINE DB — Movie &amp; TV tracker built on TMDB, with ML recommendations, watchlists and E2E tests."></a>
 </p>
 
 **Building in private**
