@@ -8,6 +8,11 @@ user: SanjayJoshi116
 name: Sanjay Joshi
 # One plain sentence or two, shown left of the contribution chart in the hero.
 intro: Software developer at Agrileaf. I build React and Django apps by day, and NSE trading systems and ML on the side.
+# Rows under the intro and chart in the hero, both optional. A "Now building" row between
+# them is generated from the featured cards, so it never goes stale.
+about:
+  background: Before Agrileaf, I built real-time computer vision for agriculture and industrial inspection (YOLO11), and Raspberry Pi systems that drive actuators and sensors.
+  off_clock: I shoot photos and edit them in Lightroom, and I watch movies, web series and anime.
 
 # GitHub Pages landing site (render_profile.py --site). Absolute base URL for preview tags;
 # must be https:// and end with /.
@@ -67,19 +72,15 @@ projects:
         repo_id: 1355028335
         summary: NSE swing screener for 750+ stocks, with 23 setup detectors, regime detection and a backtester.
         tags: [Django, Celery, Redis, React, TypeScript]
-      # Rendered as assets/pipeline.svg under "How SwingTrade AI works". 3-6 stages;
-      # a title must fit one line and a detail two, or the run fails. The leak check
-      # fails the run if a stage names a private card repo.
-      diagram:
-        stages:
-          - {title: NSE data, detail: "752 stocks, daily"}
-          - {title: Indicators, detail: "EMA, RSI, ATR, market regime"}
-          - {title: 23 detectors, detail: "breakouts, pullbacks, reversals"}
-          - {title: Scan + score, detail: "weighted score, veto layer"}
-          - {title: Alerts, detail: "email, Telegram"}
-      # Case-study page; with no `approach`, the diagram stages above are used.
+      # Case-study page on the landing site.
       case:
         problem: Scanning 750+ NSE stocks by hand for swing setups each evening is slow and inconsistent, and it's hard to tell which setups work in the current market regime.
+        approach:
+          - "NSE data: 752 stocks, daily"
+          - "Indicators: EMA, RSI, ATR, market regime"
+          - "23 detectors: breakouts, pullbacks, reversals"
+          - "Scan + score: weighted score, veto layer"
+          - "Alerts: email, Telegram"
         outcome: A ranked daily shortlist of setups with risk-based position sizes, sent as alerts, plus a 24-strategy backtester to check what holds up before risking money.
     - title: Expense Tracker
       version: v1.24

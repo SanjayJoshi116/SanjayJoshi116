@@ -477,14 +477,15 @@ def gather(cfg, gh):
     for entry in pub_cfg.get("repos") or []:
         r = repos.get(entry["repo"])
         if r and not r["fork"] and entry["repo"] not in hidden:
-            rows.append({**entry, "url": r["html_url"]})
+            rows.append({**entry, "url": r["html_url"], "stars": r["stargazers_count"]})
             seen.add(entry["repo"])
     seen.update(n for g in groups for n in g["repos"])
     # Same filter the poll watches, so a repo shown here is one whose pushes trigger a render.
     extra = [r for r in watched_public(cfg, own) if r["name"] not in seen | hidden]
     for r in sorted(extra, key=lambda r: r["pushed_at"], reverse=True):
         about = (r["description"] or "").split(". ")[0].strip().rstrip(".")
-        rows.append({"repo": r["name"], "url": r["html_url"], "stack": [r["language"]] if r["language"] else [],
+        rows.append({"repo": r["name"], "url": r["html_url"], "stars": r["stargazers_count"],
+                     "stack": [r["language"]] if r["language"] else [],
                      "about": about if len(about) <= 100 else about[:99].rstrip() + "…"})
     # Groups: one row each, after every individual row; missing or hidden members are skipped.
     for g in groups:
@@ -796,8 +797,38 @@ def chart_points(weeks, x0, x1, top, base):
     return [(x0 + i * step, base - n / peak * (base - top)) for i, (_, n) in enumerate(weeks)]
 
 
-def render_hero(cfg, stats, days):
-    w, h = 840, 260
+ABOUT_FIELDS = ("background", "off_clock")
+
+
+def check_about(cfg):
+    """`about` is optional, and so is each field; an unknown key is a typo and fails."""
+    about = cfg.get("about") or {}
+    if not isinstance(about, dict):
+        raise RenderError("about must be a mapping with background and/or off_clock")
+    unknown = sorted(set(about) - set(ABOUT_FIELDS))
+    if unknown:
+        raise RenderError(f"about has unknown keys: {', '.join(map(str, unknown))}")
+
+
+def hero_rows(cfg, data):
+    """(label, copy) rows drawn under the hero's intro and chart, shared with its alt text.
+    "Now building" comes from the featured cards, so it follows the rotation on its own."""
+    about = cfg.get("about") or {}
+    now = (" · ".join(e["title"] for e in data["private"]) + " in private · "
+           + data["public"][0]["title"] + " in public")
+    rows = [("Background", about.get("background")), ("Now building", now), ("Off the clock", about.get("off_clock"))]
+    return [(label, str(text).strip()) for label, text in rows if text and str(text).strip()]
+
+
+HERO_ROW_COLORS = (BLUE, LEAF, CYAN)
+
+
+def render_hero(cfg, data):
+    stats, days = data["stats"], data["days"]
+    rows = [(label, wrap(text, svg_measure(14), 620, 2, box="a hero row")) for label, text in hero_rows(cfg, data)]
+    band_top = 260
+    h = band_top + 18 + sum(len(lines) * 20 + 14 for _, lines in rows) + 14
+    w = 840
     intro = wrap(cfg["intro"], svg_measure(17), 360, 4)
 
     # Contribution chart: weekly totals drawn like a price line.
@@ -817,7 +848,16 @@ def render_hero(cfg, stats, days):
         ".fd{animation:fade .6s 1.4s ease-out both}@keyframes fade{from{opacity:0}}"
         "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
     )
-    desc = f"{cfg['intro']} {fmt(stats['contributions'])} contributions in the past year, peaking at {peak} in one week."
+    desc = (f"{cfg['intro']} " + "".join(f"{label}: {text.rstrip('.')}. " for label, text in hero_rows(cfg, data))
+            + f"{fmt(stats['contributions'])} contributions in the past year, peaking at {peak} in one week.")
+    band = f'<line x1="40" y1="{band_top}" x2="{w - 40}" y2="{band_top}" stroke="#fff" stroke-opacity=".1"/>'
+    y = band_top + 18
+    for i, (label, lines) in enumerate(rows):
+        color = HERO_ROW_COLORS[i % len(HERO_ROW_COLORS)]
+        band += f'<text x="40" y="{y + 15}" font-size="12.5" font-weight="600" fill="{color}">{label}</text>'
+        band += "".join(f'<text x="180" y="{y + 15 + j * 20}" font-size="14" fill="{TEXT}">{escape(l)}</text>'
+                        for j, l in enumerate(lines))
+        y += len(lines) * 20 + 14
     return (
         svg_open(w, h, cfg["name"], desc, css)
         + surface(w, h, 20, accent=(BLUE, LEAF))
@@ -839,6 +879,7 @@ def render_hero(cfg, stats, days):
           f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="3.5" fill="{LEAF}"/></g>'
         + f'<text x="{x0}" y="218" font-size="11.5" fill="{MUTED}">{start_label}</text>'
         + f'<text x="{x1}" y="218" font-size="11.5" fill="{MUTED}" text-anchor="end">This week</text>'
+        + band
         + "</svg>"
     )
 
@@ -881,11 +922,14 @@ def render_card(entry, private):
 def render_stack(cfg):
     groups = cfg["stack"]
     colors = [BLUE, LEAF, CYAN, TEXT]
-    w, row_h, pad = 840, 54, 10
-    h = pad * 2 + len(groups) * row_h
-    rows_svg = []
+    w, row_h, pad, head = 840, 54, 10, 44
+    h = head + pad * 2 + len(groups) * row_h
+    # The README has no heading for this card, so it names itself.
+    rows_svg = [f'<text x="28" y="34" font-size="13" font-weight="600" fill="{MUTED}">Tech stack</text>']
     for i, (label, tools) in enumerate(groups.items()):
-        y = pad + i * row_h
+        y = head + pad + i * row_h
+        if not i:
+            rows_svg.append(f'<line x1="24" y1="{y}" x2="{w - 24}" y2="{y}" stroke="#fff" stroke-opacity=".08"/>')
         if i:
             rows_svg.append(f'<line x1="24" y1="{y}" x2="{w - 24}" y2="{y}" stroke="#fff" stroke-opacity=".08"/>')
         rows_svg.append(badge(escape(label), colors[i % len(colors)], x=28, y=y + 31))
@@ -998,14 +1042,19 @@ def pulse_age(pushed, now):
 FRESH_DAYS = 7  # active within a week: green dot on the pulse strip, green age on the site
 
 
-def pulse_alt(rows, now):
-    return "Private work, last active: " + ", ".join(f"{r['title']} {pulse_age(r['pushed'], now)[2]}" for r in rows)
+def pulse_alt(rows, now, shipped_entries=()):
+    alt = "Private work, last active: " + ", ".join(f"{r['title']} {pulse_age(r['pushed'], now)[2]}" for r in rows)
+    return alt + (f". {shipped_text(shipped_entries)}" if shipped_entries else "")
 
 
-def render_pulse(rows, now):
-    """One row per private card project: recency dot, title, version, relative age. No repo data."""
+def render_pulse(rows, now, shipped_entries=()):
+    """One row per private card project: recency dot, title, version, relative age, then a
+    "Recently shipped" footer when the ledger has recent releases. No repo data."""
     w, top, row_h = 860, 60, 30
-    h = top + row_h * len(rows) + 6
+    footer = wrap(shipped_text(shipped_entries), svg_measure(12.5), w - 72, 2, box="the pulse footer") \
+        if shipped_entries else []
+    rows_bottom = top + row_h * (len(rows) - 1) + 14
+    h = top + row_h * len(rows) + 6 + (16 + 19 * len(footer) if footer else 0)
     body = f'<text x="36" y="38" font-size="13" font-weight="600" fill="{MUTED}">Private work, last active</text>'
     # Reserve room for the widest age label, so copy that fits today can't start overlapping as ages grow.
     age_left = w - 36 - text_w("active 99mo ago", 13)
@@ -1022,8 +1071,12 @@ def render_pulse(rows, now):
             f'<text x="{version_x:.0f}" y="{y}" class="m" font-size="12" fill="{MUTED}">{escape(r["version"])}</text>'
             f'<text x="{w - 36}" y="{y}" font-size="13" fill="{TEXT}" text-anchor="end">active {short}</text>'
         )
+    if footer:
+        body += f'<line x1="36" y1="{rows_bottom}" x2="{w - 36}" y2="{rows_bottom}" stroke="#fff" stroke-opacity=".1"/>'
+        body += "".join(f'<text x="36" y="{rows_bottom + 22 + i * 19}" font-size="12.5" fill="{MUTED}">{escape(l)}</text>'
+                        for i, l in enumerate(footer))
     return (
-        svg_open(w, h, "Private work, last active", pulse_alt(rows, now))
+        svg_open(w, h, "Private work, last active", pulse_alt(rows, now, shipped_entries))
         + surface(w, h, 16, accent=(AMBER, VIOLET), edge=AMBER)
         + body
         + "</svg>"
@@ -1064,6 +1117,106 @@ def render_diagram(diagram):
     return (
         svg_open(w, h, f"How {diagram['title']} works", diagram_alt(diagram))
         + surface(w, h, 16, accent=(AMBER, VIOLET), edge=AMBER)
+        + body
+        + "</svg>"
+    )
+
+
+def private_projects_alt(data):
+    def one(p):
+        head = p["title"] + (f" ({p['version']})" if p.get("version") else "") + (f" with @{p['with']}" if p.get("with") else "")
+        return f"{head}: {p['summary'].rstrip('.')}. {', '.join(p['stack'])}"
+    return f"All projects: {project_counts(data)}. Private, in development: " + "; ".join(map(one, data["private_all"])) + "."
+
+
+def render_private_projects(data):
+    """Every private project in file order: title, version, collaborator and stack on one line,
+    the summary under it. Not linked, and never a repo name. A crowded first line fails."""
+    w, top, row_h = 860, 76, 46
+    projects = data["private_all"]
+    h = top + row_h * len(projects) + 4
+    counts = project_counts(data)
+    body = badge("All projects", AMBER, x=36, y=40)
+    body += f'<text x="{w - 36}" y="40" font-size="12.5" fill="{TEXT}" text-anchor="end">{escape(counts)}</text>'
+    if 36 + 14 + text_w("All projects", 12.5, True) + 24 > w - 36 - text_w(counts, 12.5):
+        raise RenderError("the All projects header does not fit")
+    for i, p in enumerate(projects):
+        y = top + i * row_h
+        if i:
+            body += f'<line x1="36" y1="{y - 22}" x2="{w - 36}" y2="{y - 22}" stroke="#fff" stroke-opacity=".07"/>'
+        x = 36 + text_w(p["title"], 14, True) + 10
+        head = f'<text x="36" y="{y}" font-size="14" font-weight="600" fill="{TEXT}">{escape(p["title"])}</text>'
+        if p.get("version"):
+            head += f'<text x="{x:.0f}" y="{y}" class="m" font-size="12" fill="{MUTED}">{escape(p["version"])}</text>'
+            x += text_w(p["version"], 12, avg=0.6) + 10
+        if p.get("with"):
+            who = f"w/ @{p['with']}"
+            head += f'<text x="{x:.0f}" y="{y}" font-size="12.5" fill="{MUTED}">{escape(who)}</text>'
+            x += text_w(who, 12.5) + 10
+        stack = " · ".join(p["stack"])
+        if x + 16 > w - 36 - text_w(stack, 12):
+            raise RenderError(f"private project #{i + 1} row is too long; shorten its title or stack")
+        head += f'<text x="{w - 36}" y="{y}" font-size="12" fill="{MUTED}" text-anchor="end">{escape(stack)}</text>'
+        summary = wrap(p["summary"].rstrip(".") + ".", svg_measure(12.5), w - 72, 1, box="a private project row")
+        body += head + f'<text x="36" y="{y + 18}" font-size="12.5" fill="{MUTED}">{escape(summary[0])}</text>'
+    return (
+        svg_open(w, h, "All projects", private_projects_alt(data))
+        + surface(w, h, 16, accent=(AMBER, VIOLET), edge=AMBER)
+        + body
+        + "</svg>"
+    )
+
+
+def repo_card_title(row):
+    return row["title"] if "members" in row else row["repo"]
+
+
+def repo_card_alt(row):
+    if "members" in row:
+        names = ", ".join(m["repo"] for m in row["members"])
+        return f"{row['title']} — {len(row['members'])} public repos ({names}): {row['about']}. {', '.join(row['stack'])}"
+    name = row["repo"] + (f" ({row['label']})" if row.get("label") else "")
+    return f"{name} — {row['about']}. {', '.join(row['stack'])}" if row["stack"] else f"{name} — {row['about']}"
+
+
+def repo_card_href(row, user):
+    return f"https://github.com/{user}?tab=repositories" if "members" in row else row["url"]
+
+
+def render_repo_card(row):
+    """One public All projects row as a small card: a repo, or a group naming its members.
+    Every card has the same height, so two side by side line up."""
+    w, h = 420, 190
+    group = "members" in row
+    title = repo_card_title(row)
+    label = f"Public · {len(row['members'])} repos" if group else "Public repo"
+    if text_w(title, 21, True) > w - 72:
+        raise RenderError(f"public card title {title!r} is too wide; shorten it")
+    body = badge(label, BLUE)
+    if not group:
+        corner = f"★ {row.get('stars', 0)}"
+        cw = text_w(corner, 12, True) + 16
+        body += (f'<rect x="{w - 36 - cw:.0f}" y="28" width="{cw:.0f}" height="22" rx="11" fill="#fff" '
+                 f'fill-opacity=".08" stroke="#fff" stroke-opacity=".16"/>'
+                 f'<text x="{w - 36 - cw / 2:.1f}" y="43" font-size="12" font-weight="600" fill="{TEXT}" '
+                 f'text-anchor="middle">{escape(corner)}</text>')
+    body += f'<text x="36" y="82" font-size="21" font-weight="800" fill="{TEXT}" letter-spacing="-.3">{escape(title)}</text>'
+    if not group and row.get("label"):
+        lx = 36 + text_w(title, 21, True) + 10
+        if lx + text_w(row["label"], 14) > w - 36:
+            raise RenderError(f"public card {title!r} and its label are too wide; shorten the label")
+        body += f'<text x="{lx:.0f}" y="82" font-size="14" fill="{MUTED}">{escape(row["label"])}</text>'
+    about = wrap(row["about"], svg_measure(13), w - 72, 1 if group else 2, box="a public card") if row["about"] else []
+    body += "".join(f'<text x="36" y="{106 + i * 18}" font-size="13" fill="{MUTED}">{escape(l)}</text>'
+                    for i, l in enumerate(about))
+    if group:
+        names = wrap(" · ".join(m["repo"] for m in row["members"]), svg_measure(12), w - 72, 2, box="a group card")
+        body += "".join(f'<text x="36" y="{126 + i * 16}" font-size="12" fill="{MUTED}">{escape(l)}</text>'
+                        for i, l in enumerate(names))
+    body += pills(row["stack"], 36, 154 if group else 144, w - 36)
+    return (
+        svg_open(w, h, f"{title} (public)", repo_card_alt(row))
+        + surface(w, h, 16, accent=(BLUE, VIOLET))
         + body
         + "</svg>"
     )
@@ -1213,6 +1366,10 @@ def attr(s):
 PROJECTS_ID = "all-projects"  # anchor of the All projects section, README and site
 
 
+def repo_card_name(i):
+    return f"repo-{i}.svg"
+
+
 def card_name(i, private):
     return f"card-{'private' if private else 'public'}-{i}.svg"
 
@@ -1247,7 +1404,10 @@ def asset_alts(cfg, data, now):
     """Alt text for every asset this run renders, keyed by file name, for the README's <img> tags.
     A pulse.svg left untouched (no token) has no entry: its README region is not rewritten."""
     alts = {
-        "hero.svg": f"{cfg['name']}. {cfg['intro']} {chart_alt(data)}",
+        "hero.svg": (f"{cfg['name']}. {cfg['intro']} "
+                     + "".join(f"{label}: {text.rstrip('.')}. " for label, text in hero_rows(cfg, data))
+                     + chart_alt(data)),
+        "projects-private.svg": private_projects_alt(data),
         "stack.svg": stack_alt(cfg),
         "stats.svg": stats_alt(data["stats"]),
         "langs.svg": langs_alt(data["langs"], cfg["languages"].get("top", 6)),
@@ -1258,9 +1418,11 @@ def asset_alts(cfg, data, now):
     for e in cfg["connect"]:
         alts[f"connect-{slug(e['label'])}.svg"] = e["label"]
     if data["pulse"]:
-        alts["pulse.svg"] = pulse_alt(data["pulse"], now)
+        alts["pulse.svg"] = pulse_alt(data["pulse"], now, data.get("shipped") or ())
     if data["diagram"]:
         alts["pipeline.svg"] = diagram_alt(data["diagram"])
+    for i, r in enumerate(data["rows"], 1):
+        alts[repo_card_name(i)] = repo_card_alt(r)
     return alts
 
 
@@ -1307,9 +1469,10 @@ def featured_block(data, alts):
     def cell(href, name):
         return f'<a href="{attr(href)}"><img src="assets/{name}" width="49%" alt="{attr(alts[name])}"></a>'
 
+    # The cards' own badges say public or private; the README adds no heading.
     return "\n\n".join(
-        f"**{heading}**\n\n" + '<p align="center">\n' + "\n".join(cell(href, name) for _, href, name in cards) + "\n</p>"
-        for heading, _, cards in featured_cards(data)
+        '<p align="center">\n' + "\n".join(cell(href, name) for _, href, name in cards) + "\n</p>"
+        for _, _, cards in featured_cards(data)
     )
 
 
@@ -1330,21 +1493,17 @@ def stack_block(alts):
     )
 
 
-def projects_block(data):
-    def row(r):
-        return "| " + " | ".join(c.replace("|", "\\|") for c in public_cells(r, MARKDOWN)) + " |"
-
+def projects_block(cfg, data, alts):
+    """All projects as cards: the private list (not linked), then one linked card per public row,
+    two per line. A group card opens the owner's repositories tab, where every member is listed."""
+    cells = [f'<a href="{attr(repo_card_href(r, cfg["user"]))}"><img src="assets/{repo_card_name(i)}" width="49%" '
+             f'alt="{attr(alts[repo_card_name(i)])}"></a>' for i, r in enumerate(data["rows"], 1)]
     return (
         f'<a name="{PROJECTS_ID}"></a>\n'
-        "<details>\n"
-        f"<summary><b>All projects</b> ({project_counts(data)})</summary>\n\n"
-        "#### Private, in development\n\n"
-        + "\n".join("- " + private_entry(p, MARKDOWN) for p in data["private_all"])
-        + "\n\n#### Public repos\n\n"
-        "| Project | Stack | What it is |\n"
-        "|---------|-------|------------|\n"
-        + "\n".join(row(r) for r in data["rows"])
-        + "\n\n</details>"
+        '<p align="center">\n'
+        f'  <img src="assets/projects-private.svg" width="100%" alt="{attr(alts["projects-private.svg"])}">\n'
+        "</p>\n"
+        '<p align="center">\n' + "\n".join(cells) + "\n</p>"
     )
 
 
@@ -1360,21 +1519,16 @@ def activity_block(alts):
 def pulse_block(data, alts):
     if not data["pulse"]:
         return ""
-    block = f'<p align="center">\n  <img src="assets/pulse.svg" width="100%" alt="{attr(alts["pulse.svg"])}">\n</p>'
-    if data.get("shipped"):
-        block += f'\n<p align="center"><sub>{attr(shipped_text(data["shipped"]))}</sub></p>'
-    return block
+    # "Recently shipped" is drawn inside pulse.svg, never as README text.
+    return f'<p align="center">\n  <img src="assets/pulse.svg" width="100%" alt="{attr(alts["pulse.svg"])}">\n</p>'
 
 
 def diagram_block(data, alts):
     d = data["diagram"]
     if not d:
         return ""
-    return (
-        f"<details>\n<summary><b>How {attr(d['title'])} works</b></summary>\n\n"
-        f'<p align="center">\n  <img src="assets/pipeline.svg" width="100%" alt="{attr(alts["pipeline.svg"])}">\n</p>\n\n'
-        "</details>"
-    )
+    # Always shown: the card draws its own "How <title> works" title.
+    return f'<p align="center">\n  <img src="assets/pipeline.svg" width="100%" alt="{attr(alts["pipeline.svg"])}">\n</p>'
 
 
 def connect_block(cfg, alts):
@@ -1410,7 +1564,7 @@ def render_readme(text, cfg, data, alts):
     pulse = None if data["pulse"] is None else pulse_block(data, alts)
     for name, block in (("hero", hero_block(cfg, alts)), ("featured", featured_block(data, alts)), ("pulse", pulse),
                         ("diagram", diagram_block(data, alts)),
-                        ("projects", projects_block(data)), ("stack", stack_block(alts)),
+                        ("projects", projects_block(cfg, data, alts)), ("stack", stack_block(alts)),
                         ("activity", activity_block(alts)), ("connect", connect_block(cfg, alts))):
         text = replace_region(text, name, block)
     check_no_private_names(text, data["private_repos"])
@@ -1877,6 +2031,7 @@ def render_all(cfg, gh, now, site, history=HISTORY):
     and write it back as HISTORY in `out`; tokenless runs neither read nor write it."""
     check_contrast()
     check_card_repo_ids(cfg)  # before any API call
+    check_about(cfg)
     if site:  # fail fast, before any API call
         site_url(cfg)
         load_pillow()
@@ -1896,7 +2051,8 @@ def render_all(cfg, gh, now, site, history=HISTORY):
                 c["releases"] = releases(ledger, c["title"])
 
     out = {
-        ASSETS / "hero.svg": render_hero(cfg, data["stats"], data["days"]),
+        ASSETS / "hero.svg": render_hero(cfg, data),
+        ASSETS / "projects-private.svg": render_private_projects(data),
         ASSETS / "stack.svg": render_stack(cfg),
         ASSETS / "stats.svg": render_stats(data["stats"]),
         ASSETS / "langs.svg": render_langs(data["langs"], cfg["languages"].get("top", 6)),
@@ -1905,12 +2061,15 @@ def render_all(cfg, gh, now, site, history=HISTORY):
         out[ASSETS / f"card-public-{i}.svg"] = render_card(e, private=False)
     for i, e in enumerate(data["private"], 1):
         out[ASSETS / f"card-private-{i}.svg"] = render_card(e, private=True)
+    for i, r in enumerate(data["rows"], 1):
+        out[ASSETS / repo_card_name(i)] = render_repo_card(r)
+    # A repo card past this run's row count is left from an earlier run: delete it.
+    for path in ASSETS.glob("repo-*.svg"):
+        out.setdefault(path, None)
     for e in cfg["connect"]:
         out[ASSETS / f"connect-{slug(e['label'])}.svg"] = render_connect_button(e)
     if data["pulse"]:
-        pulse_svg = render_pulse(data["pulse"], now)
-        check_no_private_names(pulse_svg, data["private_repos"], "assets/pulse.svg")
-        out[ASSETS / "pulse.svg"] = pulse_svg
+        out[ASSETS / "pulse.svg"] = render_pulse(data["pulse"], now, data["shipped"])
     elif data["pulse"] is not None:
         out[ASSETS / "pulse.svg"] = None  # None means delete: its README region is now empty
     elif (ASSETS / "pulse.svg").exists():
@@ -1918,11 +2077,13 @@ def render_all(cfg, gh, now, site, history=HISTORY):
         check_no_private_names((ASSETS / "pulse.svg").read_text(encoding="utf-8"), data["private_repos"],
                                "assets/pulse.svg")
     if data["diagram"]:
-        diagram_svg = render_diagram(data["diagram"])
-        check_no_private_names(diagram_svg, data["private_repos"], "assets/pipeline.svg")
-        out[ASSETS / "pipeline.svg"] = diagram_svg
+        out[ASSETS / "pipeline.svg"] = render_diagram(data["diagram"])
     else:
         out[ASSETS / "pipeline.svg"] = None
+    # Every SVG this run writes is leak-checked: the hero and the projects card carry private copy too.
+    for path, content in out.items():
+        if isinstance(content, str):
+            check_no_private_names(content, data["private_repos"], f"assets/{path.name}")
     alts = asset_alts(cfg, data, now)
     old_readme = README.read_text(encoding="utf-8")
     out[README] = render_readme(old_readme, cfg, data, alts)
