@@ -30,12 +30,14 @@ def set_field(cfg, path, value):
         "case slug": lambda: alpha["case"].__setitem__("slug", value),
         "version label": lambda: delta.__setitem__("version", f"v1.0 {value}"),
         "group about": lambda: group.__setitem__("about", f"Notebooks from {value}"),
+        "about background": lambda: cfg["about"].__setitem__("background", f"Built {value} before."),
+        "about off clock": lambda: cfg["about"].__setitem__("off_clock", f"Reads {value} docs."),
     }[path]()
 
 
 FIELDS = ["private title", "card summary", "card tag", "all projects copy", "diagram stage title",
           "diagram stage detail", "case problem", "case approach", "case outcome", "case slug",
-          "version label", "group about"]
+          "version label", "group about", "about background", "about off clock"]
 # owner/name is too long for a one-line diagram title or a slug; the bare name covers those.
 NAMES = {"owner/name": OWNER_NAME, "bare": BARE_NAME}
 SKIP = {("diagram stage title", "owner/name"), ("case slug", "owner/name")}

@@ -4,6 +4,9 @@
 user: octo-fixture
 name: Test Person
 intro: Fixture profile used by the renderer's tests. It exercises every section without any real data.
+about:
+  background: Before this, fixture apps for an imaginary studio.
+  off_clock: Plays board games and bakes bread.
 
 site:
   url: https://octo-fixture.github.io/profile/

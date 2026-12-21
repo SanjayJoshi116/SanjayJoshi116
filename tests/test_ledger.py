@@ -85,6 +85,7 @@ class LedgerRender(unittest.TestCase):
         self.assertEqual({e["title"] for e in ledger}, {"Alpha Tracker", "Beta Ledger", "Gamma Coach"})
         self.assertTrue(all(e["baseline"] for e in ledger))
         self.assertNotIn("Recently shipped", out[rp.README])
+        self.assertNotIn("Recently shipped", out[rp.ASSETS / "pulse.svg"])
         self.assertNotIn("Releases", page(out, "site/projects/alpha-tracker/index.html"))
 
     def test_bump_shows_in_readme_now_and_releases(self):
@@ -96,9 +97,12 @@ class LedgerRender(unittest.TestCase):
                                 entry("Gamma Coach", "v2.1", "2026-11-01", baseline=True)])
             out, data = render(config(), history=path)
         line = "Recently shipped: Alpha Tracker v1.4 · 9 Dec, Alpha Tracker v1.3 · 1 Dec"
-        self.assertIn(line, out[rp.README])
+        # Drawn inside pulse.svg and ending its alt text; never README text of its own.
+        svg = out[rp.ASSETS / "pulse.svg"]
+        self.assertIn(f">{line}</text>", svg)
         pulse = rp.regions_of(out[rp.README])["pulse"]
-        self.assertTrue(pulse.rstrip().endswith(f"<sub>{line}</sub></p>\n<!-- pulse:end -->"))
+        self.assertIn(f'{line}">', pulse)
+        self.assertNotIn("<sub>", out[rp.README])
         home = page(out, "site/index.html")
         self.assertIn(f'<p class="shipped muted">{line}</p></section>', home)
         case = page(out, "site/projects/alpha-tracker/index.html")
