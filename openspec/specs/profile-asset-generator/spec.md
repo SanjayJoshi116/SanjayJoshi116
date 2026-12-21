@@ -12,6 +12,7 @@ All human-authored profile content used by the assets (the intro, featured allow
 #### Scenario: Intro edit
 - **WHEN** the owner edits `intro` in `data/profile.yml` and pushes
 - **THEN** the regenerated `hero.svg` and the hero alt text show the new intro, with no manual edit
+
 ### Requirement: Scheduled and push-triggered regeneration
 A GitHub Actions workflow SHALL regenerate the assets daily and on any push that changes `data/profile.yml` or the asset templates. It SHALL also be manually runnable. In addition, it SHALL poll every 10 minutes between 06:22 and 23:12 IST and regenerate only when a repository's last push time, `data/profile.yml` or the renderer has changed since the last successful render. The polled set SHALL be the owner's public repositories, except hidden ones and the profile repository itself, and the private repositories named by `projects.private[].card.repo_id`, and no other private repository. The first poll of each IST calendar day SHALL regenerate, so relative ages stay current. The daily, push and manual runs SHALL regenerate regardless of the poll result. No poll slot SHALL share a minute with the daily schedule.
 
@@ -103,7 +104,7 @@ If any API call or render step fails, the workflow SHALL keep the previously com
 - **THEN** no assets are modified or committed, and the run is marked failed
 
 ### Requirement: Generated README regions
-The generator SHALL regenerate these README regions from `data/profile.yml` and the public repository list, alongside the featured block: the hero image with its alt text, the All projects section, and the stack image with its alt text. Content outside the marked regions MUST NOT change.
+The generator SHALL regenerate every README region from `data/profile.yml` and the API: hero, featured, pulse, diagram, projects, stack, activity and connect. Content outside the marked regions SHALL be left as it is, and the README SHALL hold nothing outside them but whitespace.
 
 #### Scenario: Intro edit reaches the alt text
 - **WHEN** the owner edits `intro` in `data/profile.yml` and the generator runs
@@ -113,9 +114,9 @@ The generator SHALL regenerate these README regions from `data/profile.yml` and 
 - **WHEN** the owner adds a tool to a `stack` group and the generator runs
 - **THEN** the stack image's alt text lists the new tool under its group
 
-#### Scenario: Hand-written text untouched
-- **WHEN** the generator runs
-- **THEN** the About section is byte-identical to its previous content
+#### Scenario: About edit
+- **WHEN** the owner edits `about.off_clock` and the generator runs
+- **THEN** `hero.svg` and the hero alt text show the new copy, with no hand edit to the README
 
 ### Requirement: Missing region markers fail the run
 If any generated region's start or end marker is missing from the README, the generator SHALL fail and write nothing.
@@ -140,15 +141,19 @@ Each private project's title SHALL be defined once in `data/profile.yml`, and ea
 - **THEN** its All projects entry shows the `version` from `data/profile.yml`
 
 ### Requirement: Private repo names never written to the README
-Generated README content and `pulse.svg` MUST NOT contain the `owner/name` of any private card repository, as resolved from its `repo_id` on runs with a token. The generator SHALL check the rendered README and the rendered pulse strip for these values before writing and fail if any is found.
+Generated README content and every generated SVG MUST NOT contain the `owner/name` of any private card repository, or its bare name as a whole word, as resolved from its `repo_id` on runs with a token. The generator SHALL check the rendered README and each rendered SVG before writing and fail if any is found, naming the file but never the value.
 
 #### Scenario: Leak check
 - **WHEN** a private project's copy contains its own `owner/name` repository value
 - **THEN** the run fails without writing, and the error does not print the repository value
 
-#### Scenario: Leak check on the pulse strip
-- **WHEN** a private project's title contains its own `owner/name` repository value
-- **THEN** the run fails before writing `pulse.svg`, and the error does not print the repository value
+#### Scenario: Leak check on the hero
+- **WHEN** `about.background` contains a private card repository's bare name
+- **THEN** the run fails naming `assets/hero.svg`, writes nothing and does not print the name
+
+#### Scenario: Leak check on the projects card
+- **WHEN** a private project without a card has its summary set to a private card repository's `owner/name`
+- **THEN** the run fails naming `assets/projects-private.svg` or the README, writes nothing and does not print the value
 
 ### Requirement: Card repositories named by ID
 Private card repositories SHALL be named in `data/profile.yml` only by GitHub repository ID, as `projects.private[].card.repo_id`. No committed file SHALL contain a private card repository's name. On runs with a token the generator SHALL resolve each ID to its repository through the GitHub API and keep the name in memory only. A `card.repo` key anywhere in `data/profile.yml` SHALL fail every run, with or without a token, and the error MUST NOT print its value.
@@ -185,30 +190,30 @@ Every run SHALL check that each `repo_id` is a positive integer, that no two car
 - **THEN** the run fails naming the card by number, writes nothing, and prints no URL
 
 ### Requirement: Unlisted public repos still appear
-A public, non-fork repository other than the profile repository that has no entry in `data/profile.yml` (neither under `repos` nor in a group) and is not hidden SHALL still be listed in All projects, using its API language and description. A missing entry MUST NOT fail the run.
+A public, non-fork repository other than the profile repository that has no entry in `data/profile.yml` (neither under `repos` nor in a group) and is not hidden SHALL still get an All projects card, using its API language and description. A missing entry MUST NOT fail the run.
 
 #### Scenario: New public repo
 - **WHEN** the owner creates a new public repository and the daily run fires
-- **THEN** the run succeeds and the repository appears in the public table with its GitHub language and description, and the public count includes it
+- **THEN** the run succeeds and the repository gets a card with its GitHub language and description, and the public count includes it
 
 #### Scenario: Hidden repo
 - **WHEN** a public repository is listed under `hide`
-- **THEN** it is absent from the public table and not counted
+- **THEN** it has no card and is not counted
 
 #### Scenario: Grouped repo not repeated
 - **WHEN** a public repository is a member of a group
-- **THEN** it appears only inside the group's row, not as a separate row
+- **THEN** it is named only on the group's card, not on a card of its own
 
 ### Requirement: Repo count matches the public table
-The "public repos" figure on the stats card SHALL count exactly the repositories listed in the All projects public table, counting each member of a group: public, non-fork, not the profile repository, and not hidden.
+The "public repos" figure on the stats card SHALL count exactly the repositories shown as All projects cards, counting each member of a group: public, non-fork, not the profile repository, and not hidden.
 
 #### Scenario: Profile repo and hidden repos excluded
 - **WHEN** the owner has 13 public repositories, of which 2 are forks, 1 is the profile repository and 2 are hidden
-- **THEN** the stats card shows 8 public repos and the All projects summary shows 8 public
+- **THEN** the stats card shows 8 public repos and the private projects card header shows 8 public
 
 #### Scenario: Grouped repos counted individually
-- **WHEN** 5 of the 8 listed public repositories are in one group, so the table has 4 rows
-- **THEN** the stats card and the All projects summary both show 8 public
+- **WHEN** 5 of the 8 shown public repositories are in one group, so there are 4 public cards
+- **THEN** the stats card and the private projects card header both show 8 public
 
 ### Requirement: Generated Activity and Connect regions
 The generator SHALL regenerate the README's Activity region (stats and languages images with their alt text) and Connect region (one button per entry in the `connect` list of `data/profile.yml`). The same marker and failure rules as the other generated regions SHALL apply.
@@ -251,7 +256,7 @@ When the run has no token, the generator SHALL leave `pulse.svg` and the README'
 
 #### Scenario: Missing member
 - **WHEN** a group member repository has been deleted
-- **THEN** the run succeeds and the group row links only the remaining members
+- **THEN** the run succeeds and the group card names only the remaining members
 
 #### Scenario: Duplicate entry
 - **WHEN** `CricketScore` appears under `repos` and in a group
@@ -273,7 +278,7 @@ A private project in `data/profile.yml` MAY carry a `diagram` with 3 to 6 `stage
 - **THEN** the run fails naming the stage and writes nothing
 
 ### Requirement: Generated diagram region
-The generator SHALL regenerate `pipeline.svg` and the README's `diagram` region from the diagram in `data/profile.yml`, with or without a token. The region SHALL be empty when no project carries a diagram, and `pipeline.svg` SHALL then not be written. The same marker and failure rules as the other generated regions SHALL apply.
+The generator SHALL regenerate `pipeline.svg` and the README's `diagram` region (the diagram image with its alt text, not collapsed) from the diagram in `data/profile.yml`, with or without a token. The region SHALL be empty when no project carries a diagram, and `pipeline.svg` SHALL then be deleted. The same marker and failure rules as the other generated regions SHALL apply.
 
 #### Scenario: Missing diagram marker
 - **WHEN** the `diagram` end marker is missing from the README
@@ -374,12 +379,38 @@ On runs with a token, the generator SHALL keep `data/history.yml`, a generated, 
 - **THEN** `data/history.yml` is not written
 
 ### Requirement: Recently shipped line
-When the pulse region is rendered and the ledger has non-baseline entries dated within the last 30 IST calendar days, the pulse region SHALL end with one text line "Recently shipped:" listing at most 3 of them, newest first, each as title, version and short date (e.g. "Expense Tracker v1.26 · 3 Dec"). With no such entries the line SHALL be left out. The line SHALL pass the README leak check.
+When `pulse.svg` is rendered and the ledger has non-baseline entries dated within the last 30 IST calendar days, `pulse.svg` SHALL end with a footer line "Recently shipped:" listing at most 3 of them, newest first, each as title, version and short date (e.g. "Expense Tracker v1.26 · 3 Dec"), wrapped to at most 2 lines with "…" past that. The pulse alt text SHALL end with the same line. With no such entries the line SHALL be left out. The README SHALL NOT carry the line as text. The line SHALL pass the leak check.
 
 #### Scenario: Two recent releases
 - **WHEN** the ledger has entries for Expense Tracker v1.26 on 3 Dec and FitTrack v0.10 on 28 Nov, and today is 9 Dec IST
-- **THEN** the pulse region ends with "Recently shipped: Expense Tracker v1.26 · 3 Dec, FitTrack v0.10 · 28 Nov"
+- **THEN** `pulse.svg` and its alt text end with "Recently shipped: Expense Tracker v1.26 · 3 Dec, FitTrack v0.10 · 28 Nov"
 
 #### Scenario: Nothing recent
 - **WHEN** the newest non-baseline entry is 45 days old
-- **THEN** the pulse region has no "Recently shipped" line
+- **THEN** `pulse.svg` has no "Recently shipped" line
+
+### Requirement: Hero about rows
+The hero SHALL show, under the intro and chart, a band of labelled rows in this order: "Background" from `about.background`, "Now building" generated from the featured projects, and "Off the clock" from `about.off_clock`. `about` and both of its fields are optional; a row whose copy is absent SHALL be left out, and an unknown key under `about` SHALL fail the run. "Now building" SHALL list the featured private project titles in card order, then the first featured public title, as "<private titles> in private · <public title> in public". Row copy SHALL wrap to at most 2 lines and end with "…" past that; a word wider than the row fails the run.
+
+#### Scenario: Focus moves
+- **WHEN** Expense Tracker is pushed and becomes the first featured private card
+- **THEN** the next render's "Now building" row starts with Expense Tracker, with no edit to `data/profile.yml`
+
+#### Scenario: No about block
+- **WHEN** `data/profile.yml` has no `about`
+- **THEN** the hero shows only the "Now building" row
+
+#### Scenario: Typo in about
+- **WHEN** `about` has a key `offclock`
+- **THEN** the run fails naming the key and writes nothing
+
+### Requirement: All projects cards
+The generator SHALL render the README's `projects` region as the `all-projects` anchor, then `projects-private.svg` at full width, then one `repo-<n>.svg` card per public table row (repos in table order, then groups), two per line. `projects-private.svg` SHALL list every private project in file order with its title, version (if any), collaborator handle (if any), stack and summary, under a header with the counts. A repo card SHALL show the repo name with its label (if any), its stars, its stack and its description; a group card SHALL show the group title, the member count, its stack, its description and the member names. A `repo-<n>.svg` left from a previous run with more rows SHALL be deleted. Text that doesn't fit SHALL fail the run (titles, the header) or end with "…" (summaries, descriptions, member lists).
+
+#### Scenario: New public repo
+- **WHEN** a new public repository appears and the run fires
+- **THEN** a new repo card for it is rendered and linked, and the counts include it
+
+#### Scenario: Row removed
+- **WHEN** the previous run rendered `repo-6.svg` and the public rows drop to 5
+- **THEN** `repo-6.svg` is deleted in the same write

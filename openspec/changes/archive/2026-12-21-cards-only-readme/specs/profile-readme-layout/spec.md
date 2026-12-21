@@ -5,7 +5,7 @@ The README SHALL consist only of generated regions, in this order: hero, feature
 
 #### Scenario: Visitor skims the profile
 - **WHEN** a visitor opens the profile page
-- **THEN** they see, in order, the hero card, the featured cards, the pulse strip, the pipeline diagram, the All projects cards, the stack card, the Activity cards and the Connect buttons, with no text between them
+- **THEN** they see, in order, the hero card, the featured cards, the pulse strip, the pipeline diagram (when one is defined), the All projects cards, the stack card, the Activity cards and the Connect buttons, with no text between them
 
 #### Scenario: No stray text
 - **WHEN** the README is stripped of HTML comments, the anchor and every `<p>`, `<a>` and `<img>` tag

@@ -29,5 +29,5 @@
 ## 5. Docs and review
 
 - [x] 5.1 Update `CLAUDE.md` layout notes (README cards only, `about`, new assets, leak scope)
-- [ ] 5.2 Token render on a branch; review README desktop light/dark and mobile, and `site-preview` artifact
-- [ ] 5.3 Archive the change and sync delta specs
+- [x] 5.2 Token render on a branch; review README desktop light/dark and mobile, and `site-preview` artifact
+- [x] 5.3 Archive the change and sync delta specs

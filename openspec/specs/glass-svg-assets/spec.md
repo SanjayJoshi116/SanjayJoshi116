@@ -18,11 +18,15 @@ Every visual asset SHALL be an SVG file in `assets/` that loads no external reso
 - **THEN** it contains no `<script>` elements, no event-handler attributes, and no `<foreignObject>`
 
 ### Requirement: Required asset set
-The repository SHALL contain these assets: `hero.svg`, one card per featured project, `pulse.svg`, `stack.svg`, `stats.svg`, `langs.svg`, and one `connect-*.svg` button per entry in the `connect` list.
+The repository SHALL contain these assets: `hero.svg`, one card per featured project, `pulse.svg` (token runs with card repos), `pipeline.svg` (when a diagram is defined), `projects-private.svg`, one `repo-<n>.svg` per public All projects row, `stack.svg`, `stats.svg`, `langs.svg`, and one `connect-*.svg` button per entry in the `connect` list.
 
 #### Scenario: README references resolve
 - **WHEN** every relative `assets/` path in the README is checked
 - **THEN** each one points to an existing file
+
+#### Scenario: No orphan repo cards
+- **WHEN** `assets/` is listed after a render
+- **THEN** every `repo-<n>.svg` in it is referenced by the README
 
 ### Requirement: Aurora on Ink palette
 Assets SHALL use the palette Ink `#0F1424` (card surface), Signal Blue `#58A6FF`, Leaf `#34D399`, Violet `#8B5CF6` and Cyan `#22D3EE` (accents; Violet is never used for text), Amber `#F5B544` (reserved for private work), and text `#F0F6FC` / `#9DA7B3`.
@@ -48,6 +52,7 @@ Only `hero.svg` SHALL animate: its contribution line draws in once on load, then
 #### Scenario: First frame complete
 - **WHEN** a renderer shows the hero without running its animation (e.g. the GitHub mobile app)
 - **THEN** the name, the intro and the full contribution chart are visible
+
 ### Requirement: Accessible image text
 Every asset `<img>` in the README SHALL have descriptive `alt` text that conveys its content, such as the project name and one-line description for cards, or the tool list for the stack grid.
 
@@ -95,7 +100,7 @@ Card and section labels inside the assets SHALL be sentence case with no letter-
 - **THEN** it is sentence case with no letter-spacing, e.g. "Public repo" rather than "PUBLIC REPO"
 
 ### Requirement: Private pulse strip
-`pulse.svg` SHALL be a static flat dark card with one row per private project whose card names a repository (`card.repo_id`), ordered by most recent push first. Each row SHALL show the project title, its version label and a relative age of its last push ("active today", "active 3d ago", "active 2w ago", "active 4mo ago"). A recency dot SHALL show freshness: Leaf when the last push is at most 7 days old, Cyan when at most 30 days, muted text colour otherwise. The card SHALL carry the amber private edge. It MUST NOT contain any repository name, URL, commit count or other repository content.
+`pulse.svg` SHALL be a static flat dark card with one row per private project whose card names a repository (`card.repo_id`), ordered by most recent push first. Each row SHALL show the project title, its version label and a relative age of its last push ("active today", "active 3d ago", "active 2w ago", "active 4mo ago"). A recency dot SHALL show freshness: Leaf when the last push is at most 7 days old, Cyan when at most 30 days, muted text colour otherwise. When there are recent releases, a footer line "Recently shipped: …" SHALL follow the rows, separated by a hairline. The card SHALL carry the amber private edge. It MUST NOT contain any repository name, URL, commit count or other repository content.
 
 #### Scenario: Fresh and stale projects
 - **WHEN** SwingTrade AI was last pushed 2 days ago and FitTrack 45 days ago
@@ -103,7 +108,7 @@ Card and section labels inside the assets SHALL be sentence case with no letter-
 
 #### Scenario: No repo name in the strip
 - **WHEN** `pulse.svg` is inspected
-- **THEN** it contains project titles and ages only, and no `owner/name` value from `data/profile.yml`
+- **THEN** it contains project titles, versions, ages and release dates only, and no `owner/name` value
 
 ### Requirement: Pulse alt text states the ages
 The pulse image's alt text SHALL list each row's title and relative age in the same order as the strip.
@@ -122,3 +127,31 @@ The pulse image's alt text SHALL list each row's title and relative age in the s
 #### Scenario: Readable on both themes
 - **WHEN** the diagram is viewed on GitHub's light and dark themes
 - **THEN** it appears as a dark panel and every text colour meets 4.5:1 contrast against the card surface
+
+### Requirement: Hero about band
+`hero.svg` SHALL keep the name, intro and contribution chart in its upper part and add, below a hairline, one row per shown about row: a sentence-case label in an accent colour (never Amber or Violet text) and the row copy in body text colour. The card height SHALL grow with the rows, and motion SHALL stay limited to the chart.
+
+#### Scenario: Three rows
+- **WHEN** Background, Now building and Off the clock are all present
+- **THEN** the hero shows the three labelled rows under the chart, every text colour at 4.5:1 or more on the surface
+
+### Requirement: Private projects card
+`projects-private.svg` SHALL be a full-width static flat dark card with the amber private edge, a header "All projects" with the "N private · M public" counts, and one row per private project: title in body text, version in mono muted text, collaborator as "w/ @handle", stack right-aligned in muted text, and the summary on a second muted line. A row whose title, version, collaborator and stack would overlap SHALL fail the run.
+
+#### Scenario: Eight projects
+- **WHEN** 8 private projects are defined
+- **THEN** the card shows 8 two-line rows in file order under the header
+
+### Requirement: Public repo cards
+Each `repo-<n>.svg` SHALL be a static flat dark card in the public style (no Amber) with a "Public repo" badge (or "Public · N repos" for a group), the stars (repo) or nothing (group) in the corner, a title, a muted description of at most 2 lines, then stack pills; a group card SHALL add a muted line of member names. All repo cards SHALL share one height, so cards side by side line up.
+
+#### Scenario: Group card
+- **WHEN** the Early ML coursework group renders
+- **THEN** its card shows "Public · 5 repos", the title, the description, the 5 member names and the stack pills
+
+### Requirement: Stack card header
+`stack.svg` SHALL start with a "Tech stack" header row above its group rows, since the README has no heading for it.
+
+#### Scenario: Stack without README heading
+- **WHEN** the stack card is viewed on its own
+- **THEN** it reads "Tech stack" at the top
