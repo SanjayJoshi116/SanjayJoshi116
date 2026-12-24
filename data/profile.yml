@@ -11,7 +11,7 @@ intro: Software developer at Agrileaf. I build React and Django apps by day, and
 # Rows under the intro and chart in the hero, both optional. A "Now building" row between
 # them is generated from the featured cards, so it never goes stale.
 about:
-  background: Before Agrileaf, I built real-time computer vision for agriculture and industrial inspection (YOLO11), and Raspberry Pi systems that drive actuators and sensors.
+  background: Earlier at Agrileaf, I built real-time computer vision for agriculture and industrial inspection (YOLO11), and Raspberry Pi systems that drive actuators and sensors.
   off_clock: I shoot photos and edit them in Lightroom, and I watch movies, web series and anime.
 
 # GitHub Pages landing site (render_profile.py --site). Absolute base URL for preview tags;
