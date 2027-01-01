@@ -98,6 +98,10 @@ projects:
         repo_id: 1270118805
         summary: Fitness tracker with a 1,500+ movement library, workout plans, session logs and progress stats.
         tags: [Django 6, React 19, TypeScript]
+    - title: LAN Compute
+      version: v0.1
+      summary: early-stage tool that sends heavy commands from a low-RAM PC to a stronger one over the local network, with live output
+      stack: [Python, Django, Uvicorn, HTTPX]
     - title: Swing-Trade Research
       version: v0.39
       summary: walk-forward research on systematic NSE portfolio strategies, using cost-aware LightGBM models
