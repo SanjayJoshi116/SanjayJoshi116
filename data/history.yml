@@ -30,3 +30,5 @@
 - {title: "SwingTrade AI", version: "v0.81", date: "2026-12-30"}
 - {title: "SwingTrade AI", version: "v0.83", date: "2026-12-31"}
 - {title: "Expense Tracker", version: "v1.207", date: "2026-12-31"}
+- {title: "Expense Tracker", version: "v1.214", date: "2027-01-01"}
+- {title: "LAN Compute", version: "v0.1", date: "2027-01-01", baseline: true}
